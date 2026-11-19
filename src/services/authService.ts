@@ -171,7 +171,7 @@ async function forgotPassword(email: string): Promise<void> {
 async function resetPassword(token: string, newPassword: string): Promise<void> {
   await apiClient.post(
     '/auth/reset-password',
-    { token, newPassword },
+    { token, password: newPassword },
     { skipAuth: true },
   );
 }

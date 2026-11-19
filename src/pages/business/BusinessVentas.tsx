@@ -1,32 +1,17 @@
 import React, { useCallback } from 'react';
+import { DollarSign, TrendingUp, ShoppingBag } from 'lucide-react';
 import { BusinessLayout } from '../../components/business/BusinessLayout';
 import { AsyncSection } from '../../components/AsyncSection';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { RealtimeAlertBanner } from '../../components/ui/RealtimeAlertBanner';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { getOrderStatusMeta } from '../../utils/statusMeta';
 import { useApiResource } from '../../hooks/useApiResource';
-import { analyticsService } from '../../services/analyticsService';
+import { useRealtimeEvents } from '../../hooks/useRealtimeEvents';
+import { analyticsService, type AnalyticsSummary } from '../../services/analyticsService';
 import { ENABLE_MOCKS } from '../../services/env';
-import { DollarSign, TrendingUp } from 'lucide-react';
-
-interface SalesSummary {
-  totalRevenue?: number;
-  completedOrders?: number;
-  averageTicket?: number;
-  [key: string]: unknown;
-}
-
-interface MonthlySale {
-  month?: string;
-  revenue?: number;
-  orders?: number;
-  averageTicket?: number;
-  [key: string]: unknown;
-}
-
-interface TopProduct {
-  name?: string;
-  units?: number;
-  revenue?: number;
-  [key: string]: unknown;
-}
+import { formatCurrencyPEN, normalizeOrderAnalytics } from '../../utils/formatters';
+import type { OrderMonthlyMetric } from '../../types/api';
 
 const BusinessVentas: React.FC = () => {
   const fetchAnalytics = useCallback(async () => {
@@ -35,25 +20,65 @@ const BusinessVentas: React.FC = () => {
       analyticsService.getOrderAnalytics(),
     ]);
     return {
-      summary: summary.status === 'fulfilled' ? (summary.value as SalesSummary) : null,
+      summary: summary.status === 'fulfilled' ? (summary.value as AnalyticsSummary) : null,
       orders: orders.status === 'fulfilled' ? orders.value : null,
     };
   }, []);
 
   const { data, loading, error, refetch } = useApiResource(fetchAnalytics);
 
+  const { connected, lastEvent, dismissLastEvent } = useRealtimeEvents({
+    onOrderEvent: () => {
+      void refetch();
+    },
+  });
+
   const s = data?.summary ?? null;
-  const ordersData = data?.orders as { monthly?: MonthlySale[]; topProducts?: TopProduct[] } | null;
+  const parsedOrders = normalizeOrderAnalytics(data?.orders);
+  const isEmpty = !loading && !error && !s && parsedOrders.monthly.length === 0;
 
-  const isEmpty = !loading && !error && !s;
-
-  function formatCurrency(val: number | undefined) {
-    if (val === undefined || val === null) return '—';
-    return `S/ ${Number(val).toLocaleString('es-PE', { maximumFractionDigits: 2 })}`;
-  }
+  const monthlyColumns: DataTableColumn<OrderMonthlyMetric>[] = [
+    {
+      key: 'month',
+      header: 'Mes',
+      render: (row) => <span className="font-semibold text-slate-900">{row.month}</span>,
+    },
+    {
+      key: 'revenue',
+      header: 'Ingresos',
+      render: (row) => (
+        <span className="font-bold text-slate-900 tabular-nums">
+          {formatCurrencyPEN(row.revenue)}
+        </span>
+      ),
+    },
+    {
+      key: 'orders',
+      header: 'Pedidos',
+      render: (row) => (
+        <span className="text-slate-700 tabular-nums">{row.orders}</span>
+      ),
+    },
+    {
+      key: 'averageTicket',
+      header: 'Venta promedio',
+      render: (row) => (
+        <span className="text-slate-800 font-medium tabular-nums">
+          {formatCurrencyPEN(row.averageTicket)}
+        </span>
+      ),
+    },
+  ];
 
   return (
-    <BusinessLayout title="Ventas" subtitle="Análisis de ventas y rendimiento comercial">
+    <BusinessLayout title="Ventas" subtitle="Análisis de ingresos, estados y productos líderes">
+      <RealtimeAlertBanner
+        event={lastEvent}
+        connected={connected}
+        onRefresh={() => void refetch()}
+        onDismiss={dismissLastEvent}
+      />
+
       <AsyncSection
         loading={loading}
         error={error}
@@ -63,91 +88,115 @@ const BusinessVentas: React.FC = () => {
         loadingMessage="Cargando métricas de ventas…"
       >
         <div className="space-y-6">
-          {/* Summary cards */}
+          {/* Summary KPI cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-xl p-6">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/12 border border-emerald-500/20 flex items-center justify-center">
-                  <DollarSign className="w-5 h-5 text-emerald-400" />
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                  <DollarSign className="w-5 h-5 text-emerald-700" aria-hidden="true" />
                 </div>
-                <p className="text-xs text-white/40">Ingresos Totales</p>
+                <p className="text-xs font-medium text-slate-600">Ingresos Totales</p>
               </div>
-              <p className="text-3xl font-bold text-white">{formatCurrency(s?.totalRevenue as number | undefined)}</p>
+              <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+                {formatCurrencyPEN(s?.totalRevenue)}
+              </p>
             </div>
-            <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-xl p-6">
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/12 border border-blue-500/20 flex items-center justify-center">
-                  <TrendingUp className="w-5 h-5 text-blue-400" />
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center">
+                  <TrendingUp className="w-5 h-5 text-blue-600" aria-hidden="true" />
                 </div>
-                <p className="text-xs text-white/40">Pedidos Completados</p>
+                <p className="text-xs font-medium text-slate-600">Pedidos Completados</p>
               </div>
-              <p className="text-3xl font-bold text-white">
+              <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
                 {s?.completedOrders !== undefined ? String(s.completedOrders) : '—'}
               </p>
             </div>
-            <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-xl p-6">
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-violet-500/12 border border-violet-500/20 flex items-center justify-center">
-                  <DollarSign className="w-5 h-5 text-violet-400" />
+                <div className="w-10 h-10 rounded-xl bg-violet-50 border border-violet-200 flex items-center justify-center">
+                  <ShoppingBag className="w-5 h-5 text-violet-700" aria-hidden="true" />
                 </div>
-                <p className="text-xs text-white/40">Ticket Promedio</p>
+                <p className="text-xs font-medium text-slate-600">Venta Promedio</p>
               </div>
-              <p className="text-3xl font-bold text-white">{formatCurrency(s?.averageTicket as number | undefined)}</p>
+              <p className="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums">
+                {formatCurrencyPEN(s?.averageTicket)}
+              </p>
             </div>
           </div>
 
-          {/* Monthly table */}
-          {ordersData?.monthly && ordersData.monthly.length > 0 ? (
-            <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-2xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-white/[0.06]">
-                <h3 className="text-sm font-semibold text-white">Ventas Mensuales</h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-white/[0.06] bg-white/[0.02]">
-                      {['Mes', 'Ingresos', 'Pedidos', 'Ticket Promedio'].map((col) => (
-                        <th key={col} className="px-6 py-3.5 text-left text-[11px] font-semibold text-white/40 uppercase tracking-wider">{col}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ordersData.monthly.map((row, idx) => (
-                      <tr key={idx} className="hover:bg-white/[0.03] transition-all border-b border-white/[0.05] last:border-b-0">
-                        <td className="px-6 py-4 text-sm font-medium text-white/80">{row.month ?? `Mes ${idx + 1}`}</td>
-                        <td className="px-6 py-4 text-sm font-bold text-white">{formatCurrency(row.revenue)}</td>
-                        <td className="px-6 py-4 text-sm text-white/50">{row.orders ?? '—'}</td>
-                        <td className="px-6 py-4 text-sm text-white/60">{formatCurrency(row.averageTicket)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* Orders by Status */}
+          {parsedOrders.byStatus.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900 mb-4">
+                Distribución de pedidos por estado
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {parsedOrders.byStatus.map((entry) => {
+                  const meta = getOrderStatusMeta(entry.status);
+                  return (
+                    <div
+                      key={entry.status}
+                      className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-2"
+                    >
+                      <StatusBadge label={meta.label} tone={meta.tone} showDot />
+                      <p className="text-xl font-bold text-slate-900 tabular-nums">
+                        {entry.count}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
             </div>
+          )}
+
+          {/* Monthly Sales Table */}
+          {parsedOrders.monthly.length > 0 ? (
+            <DataTable
+              title="Ventas Mensuales"
+              subtitle="Evolución mensual de ingresos y venta promedio"
+              ariaLabel="Ventas mensuales"
+              columns={monthlyColumns}
+              data={parsedOrders.monthly}
+              rowKey={(row, idx) => `${row.month}-${idx}`}
+            />
           ) : (
-            <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-2xl p-6 text-center text-white/40 text-sm">
+            <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center text-slate-600 text-sm shadow-sm">
               Datos de ventas mensuales aún no disponibles.
             </div>
           )}
 
-          {/* Top products */}
-          {ordersData?.topProducts && ordersData.topProducts.length > 0 && (
-            <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-2xl overflow-hidden">
-              <div className="px-6 py-4 border-b border-white/[0.06]">
-                <h3 className="text-sm font-semibold text-white">Productos Más Vendidos</h3>
+          {/* Top Products */}
+          {parsedOrders.topProducts.length > 0 && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+              <div className="px-5 py-4 border-b border-slate-200">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Productos Más Vendidos
+                </h2>
               </div>
-              <div className="divide-y divide-white/[0.05]">
-                {ordersData.topProducts.map((product, idx) => (
-                  <div key={idx} className="flex items-center justify-between px-6 py-4 hover:bg-white/[0.03] transition-all">
-                    <div className="flex items-center gap-4">
-                      <span className="w-7 h-7 rounded-lg bg-blue-500/12 border border-blue-500/15 flex items-center justify-center text-xs font-bold text-blue-400">
+              <div className="divide-y divide-slate-200">
+                {parsedOrders.topProducts.map((product, idx) => (
+                  <div
+                    key={`${product.name}-${idx}`}
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-xs font-bold text-blue-700 tabular-nums flex-shrink-0">
                         {idx + 1}
                       </span>
-                      <span className="text-sm font-medium text-white/80">{product.name ?? '—'}</span>
+                      <span className="text-sm font-medium text-slate-900 truncate">
+                        {product.name}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-6">
-                      <span className="text-xs text-white/40">{product.units ?? 0} uds</span>
-                      <span className="text-sm font-bold text-emerald-400">{formatCurrency(product.revenue as number | undefined)}</span>
+                    <div className="flex items-center gap-5 flex-shrink-0 tabular-nums">
+                      <span className="text-xs font-medium text-slate-600">
+                        {product.units} unidades
+                      </span>
+                      <span className="text-sm font-bold text-emerald-700">
+                        {formatCurrencyPEN(product.revenue)}
+                      </span>
                     </div>
                   </div>
                 ))}

@@ -32,6 +32,52 @@ export class ApiError extends Error {
   }
 }
 
+export function toFriendlyErrorMessage(rawMessage: string, status?: number): string {
+  const lower = rawMessage.toLowerCase();
+
+  if (
+    lower.includes('sku already exists') ||
+    lower.includes('unique constraint') ||
+    (lower.includes('sku') && lower.includes('ya existe'))
+  ) {
+    return 'Ya tienes otro producto registrado con ese código.';
+  }
+  if (lower.includes('forbidden') || status === 403) {
+    return 'No tienes permiso para realizar esta acción.';
+  }
+  if (lower.includes('unauthorized') || status === 401) {
+    return 'Tu sesión venció. Ingresa nuevamente para continuar.';
+  }
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('network error') ||
+    lower.includes('networkerror') ||
+    lower.includes('load failed') ||
+    status === 0
+  ) {
+    return 'No pudimos conectarnos con el servidor. Revisa tu conexión e intenta de nuevo.';
+  }
+  if (lower.includes('internal server error') || (status !== undefined && status >= 500)) {
+    return 'Ocurrió un problema en el servidor. Intenta de nuevo en unos momentos.';
+  }
+  if (lower.includes('not found') || status === 404) {
+    return 'No encontramos la información solicitada.';
+  }
+  if (
+    lower.includes('should not exist') ||
+    lower.includes('must be a uuid') ||
+    lower.includes('must be an integer') ||
+    lower.includes('bad request')
+  ) {
+    return 'Revisa los datos ingresados e intenta de nuevo.';
+  }
+  if (lower.includes('error http')) {
+    return 'No se pudo completar la operación. Intenta de nuevo.';
+  }
+
+  return rawMessage;
+}
+
 function buildUrl(path: string, query?: RequestOptions['query']): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const base = `${API_BASE_URL}${normalizedPath}`;
@@ -45,19 +91,22 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return qs ? `${base}?${qs}` : base;
 }
 
-function extractMessage(payload: unknown, fallback: string): string {
+function extractMessage(payload: unknown, fallback: string, status?: number): string {
   if (payload && typeof payload === 'object') {
     const obj = payload as Record<string, unknown>;
     const candidates = [obj.message, obj.error, obj.detail];
     for (const c of candidates) {
-      if (typeof c === 'string' && c.length > 0) return c;
-      if (Array.isArray(c) && c.length > 0 && typeof c[0] === 'string') return c[0];
+      if (typeof c === 'string' && c.length > 0) {
+        return toFriendlyErrorMessage(c, status);
+      }
+      if (Array.isArray(c) && c.length > 0 && typeof c[0] === 'string') {
+        return toFriendlyErrorMessage(c[0], status);
+      }
     }
   }
-  return fallback;
+  return toFriendlyErrorMessage(fallback, status);
 }
 
-// Simple in-flight refresh promise so concurrent 401s only trigger one refresh call.
 let refreshInFlight: Promise<boolean> | null = null;
 
 async function tryRefreshToken(): Promise<boolean> {
@@ -157,13 +206,10 @@ export async function request<T>(
       signal,
     });
   } catch (err) {
-    throw new ApiError(
-      err instanceof Error ? err.message : 'Error de red al contactar al servidor',
-      0,
-    );
+    const raw = err instanceof Error ? err.message : 'Error de red';
+    throw new ApiError(toFriendlyErrorMessage(raw, 0), 0);
   }
 
-  // 401 -> attempt one refresh (if not the refresh call itself and not already retried).
   if (
     response.status === 401 &&
     !skipAuth &&
@@ -177,7 +223,7 @@ export async function request<T>(
     handleSessionExpired();
     const errPayload = await parseJsonSafe(response);
     throw new ApiError(
-      extractMessage(errPayload, 'Sesión expirada'),
+      extractMessage(errPayload, 'Tu sesión venció. Ingresa nuevamente.', 401),
       401,
       errPayload,
     );
@@ -191,18 +237,17 @@ export async function request<T>(
 
   if (!response.ok) {
     throw new ApiError(
-      extractMessage(json, `Error HTTP ${response.status}`),
+      extractMessage(json, `Error HTTP ${response.status}`, response.status),
       response.status,
       json,
     );
   }
 
-  // Backend wraps every success response: { success, data, timestamp }
   if (json && typeof json === 'object' && 'success' in json && 'data' in json) {
     const wrapped = json as ApiResponse<T>;
     if (wrapped.success === false) {
       throw new ApiError(
-        extractMessage(wrapped, 'La operación no fue exitosa'),
+        extractMessage(wrapped, 'La operación no se pudo completar', response.status),
         response.status,
         wrapped,
       );
@@ -210,7 +255,6 @@ export async function request<T>(
     return wrapped.data;
   }
 
-  // Fallback: backend didn't wrap (shouldn't happen, but stay defensive).
   return json as T;
 }
 

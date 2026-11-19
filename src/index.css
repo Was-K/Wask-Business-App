@@ -1,45 +1,110 @@
 @import "tailwindcss";
 
-/* Smooth transitions for interactive elements only — 
-   applying to * breaks React DOM reconciliation */
-button,
-a,
-input,
-select,
-textarea,
-[class*="hover:"],
-[class*="transition"] {
-  transition-property: all;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-  transition-duration: 300ms;
+:root {
+  color-scheme: light;
+  --target-size: 36px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 
 html {
   scroll-behavior: smooth;
+  scrollbar-color: #cbd5e1 #f8fafc;
 }
 
 body {
-  background-color: #000;
-  color: #fff;
+  background-color: #f8fafc;
+  color: #0f172a;
   margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: #dbeafe;
+  color: #1e3a8a;
+}
+
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+a,
+code {
+  overflow-wrap: anywhere;
+}
+
+img,
+video {
+  max-inline-size: 100%;
+  block-size: auto;
 }
 
 #root {
   min-height: 100vh;
 }
 
-/* Floating animation for background elements */
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(20px);
-  }
+/* Native dialog scroll-chaining prevention */
+dialog:modal {
+  overscroll-behavior: contain;
 }
 
-.animate-float {
-  animation: float 6s ease-in-out infinite;
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(15 23 42 / 0.45);
+  backdrop-filter: blur(2px);
 }
 
+/* Smooth transitions only for color/border/opacity/transform where declared */
+button,
+a,
+input,
+select,
+textarea {
+  transition-property: color, background-color, border-color, box-shadow, opacity;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-duration: 150ms;
+}
+
+/* Print-only report surface */
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  #wask-print-report {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

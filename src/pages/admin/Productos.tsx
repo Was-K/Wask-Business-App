@@ -1,10 +1,23 @@
 import React, { useCallback, useState } from 'react';
+import { CheckCircle2, XCircle, AlertCircle, Trash2 } from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { AsyncSection } from '../../components/AsyncSection';
-import { CheckCircle2, XCircle, AlertCircle, Trash2 } from 'lucide-react';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { Modal } from '../../components/ui/Modal';
+import { ProductThumbnail } from '../../components/ui/ProductThumbnail';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import {
+  getApprovalBadgeMeta,
+  getProductStatusMeta,
+} from '../../utils/statusMeta';
 import { useApiResource } from '../../hooks/useApiResource';
 import { productsService } from '../../services/productsService';
 import { ENABLE_MOCKS } from '../../services/env';
+import {
+  formatCurrencyPEN,
+  getProductImageUrl,
+  getProductTotalStock,
+} from '../../utils/formatters';
 import type { Product, ProductApprovalStatus } from '../../types/api';
 
 const MOCK_PRODUCTS: Product[] = [
@@ -17,16 +30,7 @@ const MOCK_PRODUCTS: Product[] = [
     price: 45,
     status: 'DRAFT',
     approvalStatus: 'PENDING',
-  },
-  {
-    id: 'PROD-002',
-    sku: 'SKU-002',
-    name: 'Cerveza Artesanal IPA',
-    category: 'Cerveza',
-    businessId: 'mock-biz',
-    price: 12,
-    status: 'ACTIVE',
-    approvalStatus: 'APPROVED',
+    totalStock: 14,
   },
 ];
 
@@ -37,41 +41,20 @@ const FILTER_OPTIONS: Array<{ label: string; value: ProductApprovalStatus | 'ALL
   { label: 'Rechazados', value: 'REJECTED' },
 ];
 
-function approvalBadge(status?: ProductApprovalStatus) {
-  switch (status) {
-    case 'APPROVED':
-      return 'bg-green-500/20 text-green-400 border-green-500/30';
-    case 'REJECTED':
-      return 'bg-red-500/20 text-red-400 border-red-500/30';
-    default:
-      return 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30';
-  }
-}
-
-function approvalLabel(status?: ProductApprovalStatus) {
-  switch (status) {
-    case 'APPROVED': return 'Aprobado';
-    case 'REJECTED': return 'Rechazado';
-    default: return 'Pendiente';
-  }
-}
-
-function formatPrice(p: number | string | undefined): string {
-  if (p === undefined || p === null) return '—';
-  return `S/ ${Number(p).toLocaleString('es-PE', { maximumFractionDigits: 2 })}`;
-}
-
 const Productos: React.FC = () => {
-  const [filter, setFilter] = useState<ProductApprovalStatus | 'ALL'>('PENDING');
+  const [filter, setFilter] = useState<ProductApprovalStatus | 'ALL'>('ALL');
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
   const fetcher = useCallback(
-    () => filter === 'PENDING'
-      ? productsService.getPendingProducts()
-      : productsService.getProducts(filter !== 'ALL' ? { approvalStatus: filter as ProductApprovalStatus } : undefined),
+    () =>
+      filter === 'PENDING'
+        ? productsService.getPendingProducts()
+        : productsService.getProducts(
+            filter !== 'ALL' ? { approvalStatus: filter } : undefined,
+          ),
     [filter],
   );
 
@@ -86,7 +69,7 @@ const Productos: React.FC = () => {
     setActionLoading(true);
     try {
       await productsService.approveProduct(id);
-      refetch();
+      await refetch();
     } finally {
       setActionLoading(false);
     }
@@ -96,10 +79,13 @@ const Productos: React.FC = () => {
     if (!rejectTarget) return;
     setActionLoading(true);
     try {
-      await productsService.rejectProduct(rejectTarget, rejectReason || 'No cumple los requisitos del marketplace.');
+      await productsService.rejectProduct(
+        rejectTarget,
+        rejectReason || 'No cumple los requisitos del marketplace.',
+      );
       setRejectTarget(null);
       setRejectReason('');
-      refetch();
+      await refetch();
     } finally {
       setActionLoading(false);
     }
@@ -111,99 +97,137 @@ const Productos: React.FC = () => {
     try {
       await productsService.deleteProduct(deleteTarget.id);
       setDeleteTarget(null);
-      refetch();
+      await refetch();
     } finally {
       setActionLoading(false);
     }
   };
 
+  const columns: DataTableColumn<Product>[] = [
+    {
+      key: 'product',
+      header: 'Producto',
+      render: (product) => (
+        <div className="flex items-center gap-3 min-w-[220px]">
+          <ProductThumbnail src={getProductImageUrl(product)} alt={product.name} />
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-900">{product.name}</p>
+            <p className="text-xs font-mono text-slate-600 tabular-nums">{product.sku}</p>
+            {product.rejectionReason && (
+              <p className="text-xs text-red-700 mt-0.5 max-w-[200px] truncate">
+                {product.rejectionReason}
+              </p>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Categoría',
+      render: (product) => <span className="text-slate-700">{product.category}</span>,
+    },
+    {
+      key: 'price',
+      header: 'Precio',
+      render: (product) => (
+        <span className="font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+          {formatCurrencyPEN(product.price)}
+        </span>
+      ),
+    },
+    {
+      key: 'stock',
+      header: 'Stock',
+      render: (product) => (
+        <span className="font-medium text-slate-800 tabular-nums">
+          {getProductTotalStock(product)} uds
+        </span>
+      ),
+    },
+    {
+      key: 'business',
+      header: 'Negocio',
+      render: (product) => (
+        <span className="text-slate-700">
+          {product.business?.companyName ?? product.business?.name ?? product.businessId.slice(0, 8)}
+        </span>
+      ),
+    },
+    {
+      key: 'approval',
+      header: 'Aprobación',
+      render: (product) => {
+        const meta = getApprovalBadgeMeta(product.approvalStatus);
+        return <StatusBadge label={meta.label} tone={meta.tone} showDot />;
+      },
+    },
+    {
+      key: 'status',
+      header: 'Estado',
+      render: (product) => {
+        const meta = getProductStatusMeta(product.status, product.approvalStatus);
+        return <StatusBadge label={meta.label} tone={meta.tone} />;
+      },
+    },
+    {
+      key: 'actions',
+      header: 'Acciones',
+      align: 'right',
+      render: (product) => (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {product.approvalStatus !== 'APPROVED' && (
+            <button
+              type="button"
+              onClick={() => void handleApprove(product.id)}
+              disabled={actionLoading}
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-semibold min-h-[38px] disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Aprobar</span>
+            </button>
+          )}
+          {product.approvalStatus !== 'REJECTED' && (
+            <button
+              type="button"
+              onClick={() => setRejectTarget(product.id)}
+              disabled={actionLoading}
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-semibold min-h-[38px] disabled:opacity-50"
+            >
+              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Rechazar</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(product)}
+            disabled={actionLoading}
+            className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 rounded-xl text-xs font-semibold min-h-[38px] disabled:opacity-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Eliminar</span>
+          </button>
+        </div>
+      ),
+    },
+  ];
+
   return (
     <AdminLayout
-      title="Productos por Aprobar"
-      subtitle="Revisa y gestiona los productos enviados por los negocios"
+      title="Catálogo de Productos"
+      subtitle="Revisa fotografías, precios y aprueba los productos de los comercios"
     >
-      <div className="space-y-6">
-        {/* Delete modal */}
-        {deleteTarget && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-            <div className="bg-gray-900 border border-white/20 rounded-2xl p-8 w-full max-w-md mx-4">
-              <div className="flex items-center gap-3 mb-4">
-                <Trash2 className="w-6 h-6 text-red-400" />
-                <h3 className="text-lg font-semibold text-white">Eliminar producto</h3>
-              </div>
-              <p className="text-sm text-white/60 mb-2">
-                ¿Eliminar <span className="text-white font-medium">{deleteTarget.name}</span>?
-              </p>
-              <p className="text-xs text-white/40 mb-6">
-                Esta acción es reversible desde la base de datos, pero el producto dejará de ser visible de inmediato.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setDeleteTarget(null)}
-                  disabled={actionLoading}
-                  className="flex-1 py-2.5 rounded-xl border border-white/20 text-white/70 hover:text-white transition-all text-sm disabled:opacity-50"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleDeleteConfirm}
-                  disabled={actionLoading}
-                  className="flex-1 py-2.5 rounded-xl bg-red-500/80 hover:bg-red-500 text-white transition-all text-sm font-semibold disabled:opacity-50"
-                >
-                  {actionLoading ? 'Eliminando…' : 'Sí, eliminar'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Reject modal */}
-        {rejectTarget && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-            <div className="bg-gray-900 border border-white/20 rounded-2xl p-8 w-full max-w-md mx-4">
-              <div className="flex items-center gap-3 mb-4">
-                <AlertCircle className="w-6 h-6 text-red-400" />
-                <h3 className="text-lg font-semibold text-white">Rechazar producto</h3>
-              </div>
-              <p className="text-sm text-white/60 mb-4">
-                El negocio verá este motivo y podrá corregir el producto.
-              </p>
-              <textarea
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Motivo del rechazo (opcional)"
-                rows={3}
-                className="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/20 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-red-500/50 text-sm resize-none"
-              />
-              <div className="flex gap-3 mt-6">
-                <button
-                  onClick={() => { setRejectTarget(null); setRejectReason(''); }}
-                  className="flex-1 py-2.5 rounded-xl border border-white/20 text-white/70 hover:text-white transition-all text-sm"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={handleRejectConfirm}
-                  disabled={actionLoading}
-                  className="flex-1 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 transition-all text-sm font-semibold disabled:opacity-50"
-                >
-                  {actionLoading ? 'Rechazando…' : 'Confirmar rechazo'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Filter tabs */}
+      <div className="space-y-5">
         <div className="flex gap-2 flex-wrap">
           {FILTER_OPTIONS.map((opt) => (
             <button
               key={opt.value}
+              type="button"
               onClick={() => setFilter(opt.value)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 border ${
+              className={`px-4 py-2 rounded-xl text-sm font-semibold border min-h-[40px] ${
                 filter === opt.value
-                  ? 'bg-white text-black border-white'
-                  : 'bg-white/[0.06] text-white/60 border-white/10 hover:text-white hover:bg-white/10'
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
               }`}
             >
               {opt.label}
@@ -219,82 +243,97 @@ const Productos: React.FC = () => {
           emptyMessage="No hay productos en esta categoría."
           loadingMessage="Cargando productos…"
         >
-          <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-white/10 bg-white/5">
-                    {['SKU', 'Producto', 'Categoría', 'Precio', 'Negocio', 'Aprobación', 'Acciones'].map((col) => (
-                      <th key={col} className="px-5 py-4 text-left text-xs font-semibold text-white/70 uppercase">
-                        {col}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/10">
-                  {products.map((product) => (
-                    <tr key={product.id} className="hover:bg-white/5 transition-colors">
-                      <td className="px-5 py-4 text-sm font-mono text-white/70">{product.sku}</td>
-                      <td className="px-5 py-4">
-                        <p className="text-sm font-medium text-white/80">{product.name}</p>
-                        {product.rejectionReason && (
-                          <p className="text-xs text-red-400/70 mt-0.5 max-w-[200px] truncate">
-                            {product.rejectionReason}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-5 py-4 text-sm text-white/60">{product.category}</td>
-                      <td className="px-5 py-4 text-sm font-semibold text-white/80">
-                        {formatPrice(product.price)}
-                      </td>
-                      <td className="px-5 py-4 text-sm text-white/60">
-                        {product.business?.companyName ?? product.businessId.slice(0, 8)}
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${approvalBadge(product.approvalStatus)}`}>
-                          {approvalLabel(product.approvalStatus)}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          {product.approvalStatus !== 'APPROVED' && (
-                            <button
-                              onClick={() => handleApprove(product.id)}
-                              disabled={actionLoading}
-                              className="px-3 py-1.5 bg-green-500/20 hover:bg-green-500/30 text-green-400 rounded-lg text-xs font-semibold flex items-center gap-1 border border-green-500/30 transition-all disabled:opacity-50"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Aprobar
-                            </button>
-                          )}
-                          {product.approvalStatus !== 'REJECTED' && (
-                            <button
-                              onClick={() => setRejectTarget(product.id)}
-                              disabled={actionLoading}
-                              className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg text-xs font-semibold flex items-center gap-1 border border-red-500/30 transition-all disabled:opacity-50"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              Rechazar
-                            </button>
-                          )}
-                          <button
-                            onClick={() => setDeleteTarget(product)}
-                            disabled={actionLoading}
-                            className="px-3 py-1.5 bg-red-900/30 hover:bg-red-900/50 text-red-300 rounded-lg text-xs font-semibold flex items-center gap-1 border border-red-700/30 transition-all disabled:opacity-50"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            Eliminar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable
+            title="Productos registrados"
+            subtitle={`${products.length} producto${products.length !== 1 ? 's' : ''}`}
+            ariaLabel="Catálogo global de productos"
+            columns={columns}
+            data={products}
+            rowKey={(p) => p.id}
+          />
         </AsyncSection>
       </div>
+
+      {/* Delete Modal */}
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="Eliminar producto"
+        subtitle={deleteTarget?.name}
+        maxWidthClass="max-w-md"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-700">
+              ¿Eliminar <strong>{deleteTarget.name}</strong>? El producto dejará de mostrarse en el catálogo de clientes de inmediato.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={actionLoading}
+                className="flex-1 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-medium min-h-[44px]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteConfirm}
+                disabled={actionLoading}
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50 min-h-[44px]"
+              >
+                {actionLoading ? 'Eliminando…' : 'Sí, eliminar'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Reject Modal */}
+      <Modal
+        open={!!rejectTarget}
+        onClose={() => {
+          setRejectTarget(null);
+          setRejectReason('');
+        }}
+        title="Rechazar producto"
+        subtitle="El comercio verá este motivo para corregir su ficha"
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0 text-amber-700" aria-hidden="true" />
+            <p>Indica claramente qué debe corregir el negocio (precio, SKU o fotografía).</p>
+          </div>
+          <textarea
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Motivo del rechazo (opcional)"
+            rows={3}
+            className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-red-600/20 focus:border-red-600 resize-none"
+          />
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setRejectTarget(null);
+                setRejectReason('');
+              }}
+              className="flex-1 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-sm font-medium min-h-[44px]"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={handleRejectConfirm}
+              disabled={actionLoading}
+              className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50 min-h-[44px]"
+            >
+              {actionLoading ? 'Rechazando…' : 'Confirmar rechazo'}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </AdminLayout>
   );
 };

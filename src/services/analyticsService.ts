@@ -1,12 +1,18 @@
 import { apiClient } from './apiClient';
+import type { OrderAnalyticsResponse } from '../types/api';
 
 export interface AnalyticsSummary {
+  totalRevenue?: number;
+  completedOrders?: number;
+  averageTicket?: number;
+  averageMonthlyRevenue?: number;
+  growthRate?: number;
+  grossMargin?: number;
+  retentionRate?: number;
   [key: string]: unknown;
 }
 
-export interface OrderAnalytics {
-  [key: string]: unknown;
-}
+export type OrderAnalytics = OrderAnalyticsResponse | Array<Record<string, unknown>>;
 
 export interface InventoryAnalytics {
   [key: string]: unknown;

@@ -1,83 +1,175 @@
-import React, { useState } from 'react';
-import { Search, Bell, User, ChevronDown, LogOut } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import React, { useState, useRef, useEffect } from 'react';
+import { Bell, User, ChevronDown, LogOut, Menu } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/useAuth';
+import { notificationsService } from '../../services/notificationsService';
+import type { Notification } from '../../types/api';
 
 interface HeaderProps {
   title: string;
   subtitle?: string;
+  onOpenMobileMenu: () => void;
+  mobileMenuOpen: boolean;
+  drawerId: string;
 }
 
-export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
+export const Header: React.FC<HeaderProps> = ({
+  title,
+  subtitle,
+  onOpenMobileMenu,
+  mobileMenuOpen,
+  drawerId,
+}) => {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [notificationCount] = useState(3);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    notificationsService
+      .getNotifications()
+      .then((list) => {
+        if (!cancelled && Array.isArray(list)) {
+          setNotifications(list.slice(0, 6));
+        }
+      })
+      .catch(() => {
+        // Ignore gracefully
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const handleLogout = async () => {
+    await logout();
+    setIsDropdownOpen(false);
+    navigate('/');
+  };
 
   return (
-    <div className="sticky top-0 z-30 bg-black/40 backdrop-blur-2xl border-b border-white/10">
-      <div className="px-8 py-4 flex items-center justify-between gap-4">
-        {/* Left Section - Title */}
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold text-white">{title}</h1>
-          {subtitle && <p className="text-sm text-white/50 mt-1">{subtitle}</p>}
-        </div>
-
-        {/* Right Section - Actions */}
-        <div className="flex items-center gap-6">
-          {/* Search */}
-          <div className="hidden md:flex items-center gap-2 px-4 py-2 bg-white/10 border border-white/20 rounded-xl hover:bg-white/15 transition-all duration-300 focus-within:ring-2 focus-within:ring-white/50">
-            <Search className="w-5 h-5 text-white/50" />
-            <input
-              type="text"
-              placeholder="Buscar..."
-              className="bg-transparent border-none outline-none text-sm text-white placeholder-white/40 w-40"
-            />
-          </div>
-
-          {/* Notifications */}
-          <button className="relative p-2 hover:bg-white/10 rounded-xl transition-all duration-300 text-white/60 hover:text-white group">
-            <Bell className="w-5 h-5" />
-            {notificationCount > 0 && (
-              <div className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-xs text-white font-bold shadow-lg shadow-red-500/50 group-hover:scale-110 transition-transform">
-                {notificationCount}
-              </div>
-            )}
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 no-print">
+      <div className="px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Abrir menú de navegación"
+            aria-expanded={mobileMenuOpen}
+            aria-controls={drawerId}
+            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 flex-shrink-0"
+          >
+            <Menu className="w-5 h-5" aria-hidden="true" />
           </button>
 
-          {/* User Profile Dropdown */}
-          <div className="relative">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight truncate">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="text-xs sm:text-sm text-slate-600 truncate">{subtitle}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          <div className="relative" ref={notifRef}>
             <button
-              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              className="flex items-center gap-3 px-4 py-2 hover:bg-white/10 rounded-xl transition-all duration-300 group"
+              type="button"
+              onClick={() => setIsNotifOpen((prev) => !prev)}
+              aria-label="Notificaciones"
+              aria-expanded={isNotifOpen}
+              className="relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-white/30 to-white/10 border border-white/20 flex items-center justify-center">
-                <User className="w-4 h-4 text-white" />
+              <Bell className="w-5 h-5" aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-blue-600 rounded-full flex items-center justify-center text-[10px] text-white font-bold tabular-nums">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {isNotifOpen && (
+              <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-slate-900">Notificaciones</h2>
+                  <span className="text-xs text-slate-600 tabular-nums">
+                    {notifications.length} recientes
+                  </span>
+                </div>
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                  {notifications.length === 0 ? (
+                    <p className="p-4 text-xs text-slate-600 text-center">
+                      No hay notificaciones recientes.
+                    </p>
+                  ) : (
+                    notifications.map((notif) => (
+                      <div key={notif.id} className="p-3.5">
+                        <p className="text-sm font-medium text-slate-900">{notif.title}</p>
+                        {notif.body && (
+                          <p className="text-xs text-slate-600 mt-0.5">{notif.body}</p>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
-              <div className="hidden md:block text-left">
-                <p className="text-sm font-medium text-white">{user?.email}</p>
-                <p className="text-xs text-white/50 capitalize">{user?.role}</p>
+            )}
+          </div>
+
+          <div className="relative" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => setIsDropdownOpen((prev) => !prev)}
+              aria-expanded={isDropdownOpen}
+              className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 min-h-[44px]"
+            >
+              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center flex-shrink-0">
+                <User className="w-4 h-4 text-blue-600" aria-hidden="true" />
+              </div>
+              <div className="hidden md:block text-left max-w-[160px]">
+                <p className="text-sm font-semibold text-slate-900 truncate">{user?.email}</p>
+                <p className="text-xs text-slate-600 truncate">Administrador</p>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-white/50 transition-transform duration-300 ${
+                className={`w-4 h-4 text-slate-500 transition-transform ${
                   isDropdownOpen ? 'rotate-180' : ''
                 }`}
+                aria-hidden="true"
               />
             </button>
 
-            {/* Dropdown Menu */}
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-48 bg-black/60 backdrop-blur-2xl border border-white/10 rounded-xl shadow-xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/10">
-                  <p className="text-xs text-white/50">Conectado como</p>
-                  <p className="text-sm font-medium text-white">{user?.email}</p>
+              <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-slate-200 bg-slate-50">
+                  <p className="text-xs text-slate-600">Conectado como</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{user?.email}</p>
                 </div>
                 <button
-                  onClick={() => {
-                    logout();
-                    setIsDropdownOpen(false);
-                  }}
-                  className="w-full px-4 py-3 text-left text-sm text-red-400 hover:bg-red-500/10 transition-all duration-300 flex items-center gap-2"
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full px-4 py-3 text-left text-sm text-red-700 hover:bg-red-50 flex items-center gap-2 font-medium min-h-[42px]"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-4 h-4" aria-hidden="true" />
                   Cerrar Sesión
                 </button>
               </div>
@@ -85,6 +177,6 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
           </div>
         </div>
       </div>
-    </div>
+    </header>
   );
 };

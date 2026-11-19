@@ -1,27 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   authService,
   type RegisterBusinessOwnerPayload,
 } from '../services/authService';
 import { clearTokens, getAccessToken } from '../services/tokenStorage';
-import type { User, UserRole } from '../types/api';
-
-export type { User, UserRole };
-
-interface AuthContextType {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  error: string | null;
-  login: (email: string, password: string) => Promise<User>;
-  register: (payload: RegisterBusinessOwnerPayload) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshSession: () => Promise<boolean>;
-  loadCurrentUser: () => Promise<User | null>;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import type { User } from '../types/api';
+import { AuthContext } from './useAuth';
 
 function buildLoginError(user: User): string | null {
   const role = user.role;
@@ -105,46 +90,45 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
   }, [loadCurrentUser]);
 
-  const login = useCallback(async (email: string, password: string): Promise<User> => {
-    setError(null);
-    setIsLoading(true);
-    try {
-      await authService.login(email, password);
-      const me = await loadCurrentUser();
-      if (!me) throw new Error('No se pudo cargar la sesión');
+  const login = useCallback(
+    async (email: string, password: string): Promise<User> => {
+      setError(null);
+      setIsLoading(true);
+      try {
+        await authService.login(email, password);
+        const me = await loadCurrentUser();
+        if (!me) throw new Error('No se pudo cargar la sesión');
 
-      const blockMessage = buildLoginError(me);
-      if (blockMessage) {
-        clearTokens();
-        setUser(null);
-        throw new Error(blockMessage);
+        const blockMessage = buildLoginError(me);
+        if (blockMessage) {
+          clearTokens();
+          setUser(null);
+          throw new Error(blockMessage);
+        }
+
+        if (me.role !== 'ADMIN' && me.role !== 'BUSINESS_OWNER') {
+          clearTokens();
+          setUser(null);
+          throw new Error('No tienes permisos para acceder a este portal.');
+        }
+
+        return me;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Error al iniciar sesión';
+        setError(message);
+        throw err;
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [loadCurrentUser],
+  );
 
-      // Only ADMIN and BUSINESS_OWNER with VERIFIED business may enter.
-      if (me.role !== 'ADMIN' && me.role !== 'BUSINESS_OWNER') {
-        clearTokens();
-        setUser(null);
-        throw new Error('No tienes permisos para acceder a este portal.');
-      }
-
-      return me;
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Error al iniciar sesión';
-      setError(message);
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [loadCurrentUser]);
-
-  // register creates a pending BUSINESS_OWNER account.
-  // No tokens are issued — user must wait for admin approval before logging in.
   const register = useCallback(async (payload: RegisterBusinessOwnerPayload): Promise<void> => {
     setError(null);
     setIsLoading(true);
     try {
       await authService.registerBusinessOwner(payload);
-      // Intentionally do NOT set user or tokens here.
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Error al registrarse';
       setError(message);
@@ -180,12 +164,4 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       {children}
     </AuthContext.Provider>
   );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
 };

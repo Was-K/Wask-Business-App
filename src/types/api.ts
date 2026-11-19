@@ -33,7 +33,7 @@ export type UserStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
 export type VerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED';
 export type OperationalStatus = 'ACTIVE' | 'PAUSED' | 'SUSPENDED';
 
-export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 export type ProductApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export type OrderStatus =
@@ -52,6 +52,7 @@ export interface AuthTokens {
 export interface Business {
   id: string;
   companyName: string;
+  name?: string;
   businessIdentifier: string;
   fiscalData?: Record<string, unknown> | null;
   address?: string | null;
@@ -91,7 +92,27 @@ export interface Warehouse {
   code?: string;
   address?: string;
   region?: string;
+  _count?: {
+    items?: number;
+    inventoryItems?: number;
+  };
+  itemCount?: number;
   [key: string]: unknown;
+}
+
+export interface ProductInventoryBreakdown {
+  id: string;
+  availableStock: number;
+  reservedStock?: number;
+  minimumStock?: number;
+  warehouseId: string;
+  warehouse?: {
+    id: string;
+    name: string;
+    code?: string;
+    address?: string;
+    region?: string;
+  };
 }
 
 export interface InventoryItem {
@@ -114,7 +135,8 @@ export interface Product {
   description?: string | null;
   category: string;
   subcategory?: string | null;
-  images?: unknown;
+  images?: string[];
+  totalStock?: number;
   businessId: string;
   minimumStock?: number;
   maximumStock?: number | null;
@@ -127,7 +149,7 @@ export interface Product {
   createdAt?: string;
   updatedAt?: string;
   business?: Business;
-  inventory?: InventoryItem[];
+  inventory?: ProductInventoryBreakdown[];
 }
 
 export interface CreateProductDto {
@@ -138,14 +160,42 @@ export interface CreateProductDto {
   description?: string;
   barcode?: string;
   subcategory?: string;
-  images?: unknown;
+  images?: string[];
   minimumStock?: number;
   maximumStock?: number;
   status?: ProductStatus;
   businessId?: string;
+  warehouseId?: string;
+  initialStock?: number;
 }
 
 export type UpdateProductDto = Partial<CreateProductDto>;
+
+export interface UploadImageDto {
+  filename: string;
+  dataUrl: string;
+  mimeType?: string;
+}
+
+export interface UploadedImageResponse {
+  id: string;
+  url: string;
+  filename: string;
+}
+
+export interface ImagePreset {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export interface TransferStockDto {
+  fromWarehouseId: string;
+  toWarehouseId: string;
+  productId: string;
+  quantity: number;
+  reason?: string;
+}
 
 export interface CreateBusinessDto {
   companyName: string;
@@ -153,6 +203,11 @@ export interface CreateBusinessDto {
   address?: string;
   phone?: string;
   industry?: string;
+  logo?: string;
+  latitude?: number;
+  longitude?: number;
+  operationalStatus?: OperationalStatus;
+  fiscalData?: Record<string, unknown>;
 }
 
 export type UpdateBusinessDto = Partial<CreateBusinessDto>;
@@ -161,6 +216,7 @@ export interface OrderItem {
   productId: string;
   quantity: number;
   unitPrice?: number;
+  totalPrice?: number;
   product?: Product;
 }
 
@@ -169,9 +225,11 @@ export interface Order {
   orderNumber?: string;
   customerId: string;
   businessId: string;
+  warehouseId?: string | null;
   deliveryUserId?: string | null;
   items: OrderItem[];
   status: OrderStatus;
+  paymentMethod?: string;
   subtotal?: number | string;
   deliveryFee?: number | string;
   taxTotal?: number | string;
@@ -190,6 +248,8 @@ export interface CreateOrderDto {
   items: Array<{ productId: string; quantity: number }>;
   notes?: string;
   deliveryAddress?: string;
+  warehouseId?: string;
+  paymentMethod?: string;
 }
 
 export interface UpdateOrderStatusDto {
@@ -199,12 +259,17 @@ export interface UpdateOrderStatusDto {
 
 export interface DashboardSummary {
   totalOrders?: number;
+  completedOrders?: number;
   pendingOrders?: number;
   totalProducts?: number;
   lowStockItems?: number;
   totalRevenue?: number;
   productsPendingApproval?: number;
   averageTicket?: number;
+  averageMonthlyRevenue?: number;
+  growthRate?: number;
+  grossMargin?: number;
+  retentionRate?: number;
   [key: string]: unknown;
 }
 
@@ -214,8 +279,41 @@ export interface AdminOverview {
   totalBusinesses?: number;
   pendingBusinesses?: number;
   pendingProducts?: number;
+  pendingApprovals?: number;
   totalOrders?: number;
+  completedOrders?: number;
   totalRevenue?: number;
+  averageMonthlyRevenue?: number;
+  growthRate?: number;
+  grossMargin?: number;
+  retentionRate?: number;
+  [key: string]: unknown;
+}
+
+export interface OrderMonthlyMetric {
+  month: string;
+  revenue: number;
+  orders: number;
+  averageTicket: number;
+}
+
+export interface OrderTopProductMetric {
+  name: string;
+  units: number;
+  revenue: number;
+}
+
+export interface OrderAnalyticsResponse {
+  byStatus?:
+    | Record<string, number>
+    | Array<{
+        status: string;
+        count?: number;
+        _count?: number | { _all?: number };
+        total?: number;
+      }>;
+  monthly?: OrderMonthlyMetric[];
+  topProducts?: OrderTopProductMetric[];
   [key: string]: unknown;
 }
 
@@ -269,5 +367,8 @@ export interface CreateSupplierDto {
 /** @deprecated */
 export type UpdateSupplierDto = Partial<CreateSupplierDto>;
 
-// Legacy alias kept to avoid breaking builds; prefer VerificationStatus.
-export type InventoryMovement = StockMovementDto & { id?: string; warehouseId?: string; productId?: string };
+export type InventoryMovement = StockMovementDto & {
+  id?: string;
+  warehouseId?: string;
+  productId?: string;
+};

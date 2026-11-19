@@ -1,29 +1,57 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Bell, User, ChevronDown, LogOut, Settings } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import {
+  Bell,
+  User,
+  ChevronDown,
+  LogOut,
+  Settings,
+  Menu,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/useAuth';
+import { notificationsService } from '../../services/notificationsService';
+import type { Notification } from '../../types/api';
 
 interface BusinessHeaderProps {
   title: string;
   subtitle?: string;
+  onOpenMobileMenu: () => void;
+  mobileMenuOpen: boolean;
+  drawerId: string;
 }
 
-export const BusinessHeader: React.FC<BusinessHeaderProps> = ({ title, subtitle }) => {
+export const BusinessHeader: React.FC<BusinessHeaderProps> = ({
+  title,
+  subtitle,
+  onOpenMobileMenu,
+  mobileMenuOpen,
+  drawerId,
+}) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
 
-  const mockNotifications = [
-    { id: 1, title: 'Bajo stock', message: 'El producto "Pastillas de Freno Cerámicas" se ha agotado.', time: 'Hace 5 min', unread: true },
-    { id: 2, title: 'Nuevo pedido', message: 'Has recibido el pedido #ORD-8452.', time: 'Hace 1 hora', unread: true },
-    { id: 3, title: 'Reporte generado', message: 'El reporte de ventas de Mayo está listo.', time: 'Hace 2 días', unread: false },
-  ];
-  const [notificationCount] = useState(mockNotifications.filter(n => n.unread).length);
+  useEffect(() => {
+    let cancelled = false;
+    notificationsService
+      .getNotifications()
+      .then((list) => {
+        if (!cancelled && Array.isArray(list)) {
+          setNotifications(list.slice(0, 6));
+        }
+      })
+      .catch(() => {
+        // Silently ignore if notifications are unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -33,137 +61,150 @@ export const BusinessHeader: React.FC<BusinessHeaderProps> = ({ title, subtitle 
         setIsNotifOpen(false);
       }
     };
-
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleLogout = () => {
-    logout();
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const handleLogout = async () => {
+    await logout();
     setIsDropdownOpen(false);
     navigate('/');
   };
 
   return (
-    <div className="sticky top-0 z-30 bg-black/50 backdrop-blur-2xl border-b border-white/[0.08]">
-      <div className="px-8 py-4 flex items-center justify-between gap-4">
-        {/* Left Section - Title & Subtitle */}
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold text-white tracking-tight">{title}</h1>
-          {subtitle && (
-            <p className="text-sm text-white/45 mt-0.5">{subtitle}</p>
-          )}
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 no-print">
+      <div className="px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onOpenMobileMenu}
+            aria-label="Abrir menú de navegación"
+            aria-expanded={mobileMenuOpen}
+            aria-controls={drawerId}
+            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 flex-shrink-0"
+          >
+            <Menu className="w-5 h-5" aria-hidden="true" />
+          </button>
+
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight truncate">
+              {title}
+            </h1>
+            {subtitle && (
+              <p className="text-xs sm:text-sm text-slate-600 truncate">{subtitle}</p>
+            )}
+          </div>
         </div>
 
-        {/* Right Section - Actions */}
-        <div className="flex items-center gap-4">
-          {/* Global Search */}
-          <div className="hidden md:flex items-center gap-2.5 px-4 py-2.5 bg-white/[0.06] border border-white/[0.1] rounded-xl hover:bg-white/[0.08] hover:border-white/[0.15] transition-all duration-300 focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500/30">
-            <Search className="w-4 h-4 text-white/40" />
-            <input
-              type="text"
-              placeholder="Buscar productos, pedidos..."
-              className="bg-transparent border-none outline-none text-sm text-white placeholder-white/35 w-52"
-            />
-            <kbd className="hidden lg:inline-flex items-center px-2 py-0.5 bg-white/[0.08] border border-white/[0.12] rounded-md text-[10px] text-white/40 font-mono">
-              ⌘K
-            </kbd>
-          </div>
-
+        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
           {/* Notifications */}
           <div className="relative" ref={notifRef}>
-            <button 
-              onClick={() => setIsNotifOpen(!isNotifOpen)}
-              className="relative p-2.5 hover:bg-white/[0.08] rounded-xl transition-all duration-300 text-white/50 hover:text-white group"
+            <button
+              type="button"
+              onClick={() => setIsNotifOpen((prev) => !prev)}
+              aria-label="Notificaciones"
+              aria-expanded={isNotifOpen}
+              className="relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
             >
-              <Bell className="w-5 h-5" />
-              {notificationCount > 0 && (
-                <div className="absolute top-1.5 right-1.5 min-w-[18px] min-h-[18px] bg-blue-500 rounded-full flex items-center justify-center text-[10px] text-white font-bold shadow-lg shadow-blue-500/40 group-hover:scale-110 transition-transform">
-                  {notificationCount}
-                </div>
+              <Bell className="w-5 h-5" aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-blue-600 rounded-full flex items-center justify-center text-[10px] text-white font-bold tabular-nums">
+                  {unreadCount}
+                </span>
               )}
             </button>
 
             {isNotifOpen && (
-              <div className="absolute right-0 mt-2 w-80 bg-black/80 backdrop-blur-3xl border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden">
-                <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-white">Notificaciones</h3>
-                  <button className="text-xs text-blue-400 hover:text-blue-300">Marcar leídas</button>
+              <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                  <h2 className="text-sm font-semibold text-slate-900">Notificaciones</h2>
+                  <span className="text-xs text-slate-600 tabular-nums">
+                    {notifications.length} recientes
+                  </span>
                 </div>
-                <div className="max-h-80 overflow-y-auto">
-                  {mockNotifications.map((notif) => (
-                    <div key={notif.id} className={`p-4 border-b border-white/[0.04] hover:bg-white/[0.04] transition-colors cursor-pointer ${notif.unread ? 'bg-blue-500/[0.05]' : ''}`}>
-                      <div className="flex justify-between items-start mb-1">
-                        <h4 className={`text-sm font-medium ${notif.unread ? 'text-white' : 'text-white/70'}`}>{notif.title}</h4>
-                        <span className="text-[10px] text-white/40">{notif.time}</span>
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                  {notifications.length === 0 ? (
+                    <p className="p-4 text-xs text-slate-600 text-center">
+                      No tienes notificaciones nuevas.
+                    </p>
+                  ) : (
+                    notifications.map((notif) => (
+                      <div
+                        key={notif.id}
+                        className={`p-3.5 ${notif.read ? 'bg-white' : 'bg-blue-50/50'}`}
+                      >
+                        <p className="text-sm font-medium text-slate-900">{notif.title}</p>
+                        {notif.body && (
+                          <p className="text-xs text-slate-600 mt-0.5">{notif.body}</p>
+                        )}
                       </div>
-                      <p className="text-xs text-white/50">{notif.message}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="p-3 border-t border-white/[0.08] text-center">
-                  <button className="text-xs text-white/60 hover:text-white transition-colors">Ver todas</button>
+                    ))
+                  )}
                 </div>
               </div>
             )}
           </div>
 
-          {/* Divider */}
-          <div className="hidden md:block w-px h-8 bg-white/[0.08]" />
+          <div className="hidden sm:block w-px h-7 bg-slate-200" aria-hidden="true" />
 
-          {/* User Profile Dropdown */}
+          {/* User Dropdown */}
           <div className="relative" ref={dropdownRef}>
             <button
-              onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              className="flex items-center gap-3 px-3 py-2 hover:bg-white/[0.06] rounded-xl transition-all duration-300 group"
+              type="button"
+              onClick={() => setIsDropdownOpen((prev) => !prev)}
+              aria-expanded={isDropdownOpen}
+              className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 min-h-[44px]"
             >
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500/30 to-blue-600/20 border border-blue-500/25 flex items-center justify-center">
-                <User className="w-4 h-4 text-blue-400" />
+              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center flex-shrink-0">
+                <User className="w-4 h-4 text-blue-600" aria-hidden="true" />
               </div>
-              <div className="hidden md:block text-left">
-                <p className="text-sm font-medium text-white/90">{user?.email || 'Usuario'}</p>
-                <p className="text-xs text-blue-400/70 capitalize">Proveedor</p>
+              <div className="hidden md:block text-left min-w-0 max-w-[160px]">
+                <p className="text-sm font-semibold text-slate-900 truncate">
+                  {user?.business?.companyName || user?.email || 'Comercio'}
+                </p>
+                <p className="text-xs text-slate-600 truncate">Propietario</p>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-white/40 transition-transform duration-300 ${
+                className={`w-4 h-4 text-slate-500 transition-transform ${
                   isDropdownOpen ? 'rotate-180' : ''
                 }`}
+                aria-hidden="true"
               />
             </button>
 
-            {/* Dropdown Menu */}
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-black/70 backdrop-blur-2xl border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden">
-                {/* User Info */}
-                <div className="px-4 py-3 border-b border-white/[0.08]">
-                  <p className="text-xs text-white/40 mb-1">Conectado como</p>
-                  <p className="text-sm font-medium text-white truncate">{user?.email}</p>
-                  <span className="inline-flex items-center gap-1.5 mt-2 px-2 py-0.5 bg-blue-500/15 border border-blue-500/20 rounded-md text-[10px] text-blue-400 font-semibold uppercase tracking-wider">
-                    Proveedor
+              <div className="absolute right-0 mt-2 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50">
+                <div className="px-4 py-3 border-b border-slate-200 bg-slate-50">
+                  <p className="text-xs text-slate-600">Conectado como</p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">{user?.email}</p>
+                  <span className="inline-flex items-center mt-1.5 px-2 py-0.5 bg-blue-50 border border-blue-200 rounded-md text-xs text-blue-700 font-semibold">
+                    Comercio Aliado
                   </span>
                 </div>
 
-                {/* Menu Items */}
                 <div className="py-1">
                   <button
+                    type="button"
                     onClick={() => {
                       setIsDropdownOpen(false);
                       navigate('/business/configuracion');
                     }}
-                    className="w-full px-4 py-2.5 text-left text-sm text-white/70 hover:bg-white/[0.06] hover:text-white transition-all duration-300 flex items-center gap-2.5"
+                    className="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-100 hover:text-slate-900 flex items-center gap-2.5 min-h-[42px]"
                   >
-                    <Settings className="w-4 h-4" />
+                    <Settings className="w-4 h-4 text-slate-500" aria-hidden="true" />
                     Configuración
                   </button>
                 </div>
 
-                {/* Logout */}
-                <div className="border-t border-white/[0.08]">
+                <div className="border-t border-slate-200">
                   <button
+                    type="button"
                     onClick={handleLogout}
-                    className="w-full px-4 py-3 text-left text-sm text-red-400/80 hover:bg-red-500/10 hover:text-red-400 transition-all duration-300 flex items-center gap-2.5"
+                    className="w-full px-4 py-2.5 text-left text-sm text-red-700 hover:bg-red-50 flex items-center gap-2.5 font-medium min-h-[42px]"
                   >
-                    <LogOut className="w-4 h-4" />
+                    <LogOut className="w-4 h-4" aria-hidden="true" />
                     Cerrar Sesión
                   </button>
                 </div>
@@ -172,6 +213,6 @@ export const BusinessHeader: React.FC<BusinessHeaderProps> = ({ title, subtitle 
           </div>
         </div>
       </div>
-    </div>
+    </header>
   );
 };

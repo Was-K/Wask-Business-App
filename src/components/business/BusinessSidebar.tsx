@@ -1,5 +1,4 @@
-import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React from 'react';
 import {
   Home,
   Warehouse,
@@ -14,145 +13,148 @@ import {
   ChevronRight,
   Briefcase,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/useAuth';
+import { MobileNavDrawer, type NavItem } from '../ui/MobileNavDrawer';
 
-export const BusinessSidebar: React.FC = () => {
+const BUSINESS_NAV_ITEMS: NavItem[] = [
+  { icon: Home, label: 'Inicio', path: '/business/dashboard' },
+  { icon: Warehouse, label: 'Inventario', path: '/business/inventario' },
+  { icon: Package, label: 'Productos', path: '/business/productos' },
+  { icon: ClipboardList, label: 'Pedidos', path: '/business/pedidos' },
+  { icon: Truck, label: 'Entregas', path: '/business/entregas' },
+  { icon: TrendingUp, label: 'Ventas', path: '/business/ventas' },
+  { icon: BarChart3, label: 'Reportes', path: '/business/reportes' },
+  { icon: Settings, label: 'Configuración', path: '/business/configuracion' },
+];
+
+interface BusinessSidebarProps {
+  isCollapsed: boolean;
+  onToggleCollapse: () => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+  drawerId: string;
+}
+
+export const BusinessSidebar: React.FC<BusinessSidebarProps> = ({
+  isCollapsed,
+  onToggleCollapse,
+  mobileOpen,
+  onCloseMobile,
+  drawerId,
+}) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout } = useAuth();
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const { user, logout } = useAuth();
 
-  const navItems = [
-    { icon: Home, label: 'Inicio', path: '/business/dashboard' },
-    { icon: Warehouse, label: 'Inventario', path: '/business/inventario' },
-    { icon: Package, label: 'Productos', path: '/business/productos' },
-    { icon: ClipboardList, label: 'Pedidos', path: '/business/pedidos' },
-    { icon: Truck, label: 'Entregas', path: '/business/entregas' },
-    { icon: TrendingUp, label: 'Ventas', path: '/business/ventas' },
-    { icon: BarChart3, label: 'Reportes', path: '/business/reportes' },
-    { icon: Settings, label: 'Configuración', path: '/business/configuracion' },
-  ];
-
-  const isActive = (path: string) => location.pathname === path;
-
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/');
   };
 
-  return (
-    <div
-      className={`fixed left-0 top-0 h-screen bg-black/40 backdrop-blur-2xl border-r border-white/[0.08] transition-all duration-300 flex flex-col z-40 ${
-        isCollapsed ? 'w-20' : 'w-64'
-      }`}
-    >
-      {/* Brand Section */}
-      <div className="p-6 border-b border-white/[0.08] flex items-center justify-between">
-        {!isCollapsed && (
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/25">
-              <Briefcase className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-white tracking-wide">Wask</p>
-              <p className="text-xs text-blue-400/80">Negocio</p>
-            </div>
-          </div>
-        )}
-        {isCollapsed && (
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/25 mx-auto">
-            <Briefcase className="w-5 h-5 text-white" />
-          </div>
-        )}
-        {!isCollapsed && (
-          <button
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="p-2 hover:bg-white/10 rounded-lg transition-all duration-300 text-white/60 hover:text-white"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+  const storeSubtitle = user?.business?.companyName || 'Panel de comercio';
 
-      {/* Collapse toggle when collapsed */}
-      {isCollapsed && (
-        <div className="flex justify-center py-3 border-b border-white/[0.08]">
+  return (
+    <>
+      {/* Desktop persistent sidebar */}
+      <aside
+        aria-label="Navegación del comercio"
+        className={`hidden lg:flex fixed left-0 top-0 h-screen bg-white border-r border-slate-200 flex-col z-40 transition-all duration-200 ${
+          isCollapsed ? 'w-20' : 'w-64'
+        }`}
+      >
+        <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between gap-2 min-h-[72px]">
+          <div className={`flex items-center gap-3 min-w-0 ${isCollapsed ? 'mx-auto' : ''}`}>
+            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center flex-shrink-0 shadow-sm">
+              <Briefcase className="w-5 h-5 text-white" aria-hidden="true" />
+            </div>
+            {!isCollapsed && (
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-slate-900 truncate">Wask Business</p>
+                <p className="text-xs text-slate-600 truncate">{storeSubtitle}</p>
+              </div>
+            )}
+          </div>
+          {!isCollapsed && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label="Colapsar menú lateral"
+              className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900 flex-shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {isCollapsed && (
+          <div className="flex justify-center py-2.5 border-b border-slate-200">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label="Expandir menú lateral"
+              className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900"
+            >
+              <ChevronRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+          {BUSINESS_NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = location.pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                title={isCollapsed ? item.label : undefined}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm border min-h-[42px] ${
+                  active
+                    ? 'bg-blue-50 text-blue-700 border-blue-200 font-semibold'
+                    : 'border-transparent text-slate-700 hover:text-slate-900 hover:bg-slate-100 font-medium'
+                } ${isCollapsed ? 'justify-center px-2' : ''}`}
+              >
+                <Icon
+                  className={`w-5 h-5 flex-shrink-0 ${active ? 'text-blue-600' : 'text-slate-500'}`}
+                  aria-hidden="true"
+                />
+                {!isCollapsed && <span className="truncate">{item.label}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-slate-200">
           <button
-            onClick={() => setIsCollapsed(false)}
-            className="p-2 hover:bg-white/10 rounded-lg transition-all duration-300 text-white/60 hover:text-white"
+            type="button"
+            onClick={handleLogout}
+            title={isCollapsed ? 'Cerrar Sesión' : undefined}
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-sm font-semibold min-h-[42px] ${
+              isCollapsed ? 'justify-center px-2' : ''
+            }`}
           >
-            <ChevronRight className="w-4 h-4" />
+            <LogOut className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+            {!isCollapsed && <span>Cerrar Sesión</span>}
           </button>
         </div>
-      )}
+      </aside>
 
-      {/* Navigation Items */}
-      <nav className="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.path);
-
-          return (
-            <Link
-              key={item.path}
-              to={item.path}
-              className={`group flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 relative overflow-hidden ${
-                active
-                  ? 'bg-blue-500/15 text-blue-400 shadow-lg shadow-blue-500/[0.05]'
-                  : 'text-white/55 hover:text-white hover:bg-white/[0.06]'
-              }`}
-              title={isCollapsed ? item.label : ''}
-            >
-              {/* Active indicator glow */}
-              {active && (
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 bg-blue-400 rounded-r-full shadow-lg shadow-blue-400/50" />
-              )}
-
-              {/* Hover gradient overlay */}
-              <div
-                className={`absolute inset-0 bg-gradient-to-r from-blue-500/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 ${
-                  active ? 'opacity-100' : ''
-                }`}
-              />
-
-              <Icon
-                className={`w-5 h-5 flex-shrink-0 relative z-10 transition-all duration-300 ${
-                  active ? 'text-blue-400' : 'group-hover:text-white'
-                }`}
-              />
-              {!isCollapsed && (
-                <span
-                  className={`text-sm font-medium relative z-10 transition-all duration-300 ${
-                    active ? 'text-blue-400 font-semibold' : ''
-                  }`}
-                >
-                  {item.label}
-                </span>
-              )}
-
-              {/* Active glow dot */}
-              {active && !isCollapsed && (
-                <div className="ml-auto w-2 h-2 rounded-full bg-blue-400 shadow-lg shadow-blue-400/50 relative z-10" />
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-
-      {/* Logout Button */}
-      <div className="p-4 border-t border-white/[0.08]">
-        <button
-          onClick={handleLogout}
-          className="group flex items-center gap-3 px-4 py-3 rounded-xl bg-red-500/[0.08] hover:bg-red-500/15 text-red-400/80 hover:text-red-400 transition-all duration-300 relative overflow-hidden w-full"
-          title={isCollapsed ? 'Logout' : ''}
-        >
-          <div className="absolute inset-0 bg-gradient-to-r from-red-500/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          <LogOut className="w-5 h-5 flex-shrink-0 relative z-10" />
-          {!isCollapsed && (
-            <span className="text-sm font-medium relative z-10">Cerrar Sesión</span>
-          )}
-        </button>
-      </div>
-    </div>
+      {/* Mobile slide-over drawer */}
+      <MobileNavDrawer
+        id={drawerId}
+        open={mobileOpen}
+        onClose={onCloseMobile}
+        title="Wask Business"
+        subtitle={storeSubtitle}
+        brandIcon={
+          <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center flex-shrink-0">
+            <Briefcase className="w-5 h-5 text-white" aria-hidden="true" />
+          </div>
+        }
+        navItems={BUSINESS_NAV_ITEMS}
+        onLogout={handleLogout}
+      />
+    </>
   );
 };

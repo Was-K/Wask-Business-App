@@ -1,7 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import {
+  Save,
+  Lock,
+  Bell,
+  Palette,
+  AlertCircle,
+  CheckCircle2,
+  Info,
+} from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { AsyncSection } from '../../components/AsyncSection';
-import { Save, Lock, Bell, Palette, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useApiResource } from '../../hooks/useApiResource';
 import { settingsService } from '../../services/settingsService';
 import { authService } from '../../services/authService';
@@ -24,37 +32,33 @@ function pickString(obj: AppSettings | null, key: string, fallback: string): str
   return typeof v === 'string' ? v : fallback;
 }
 
+const INPUT_CLASS =
+  'w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 min-h-[42px]';
+
 const Configuracion: React.FC = () => {
   const fetcher = useCallback(() => settingsService.getSettings(), []);
   const { data: remoteSettings, loading, error, refetch } = useApiResource<AppSettings>(fetcher);
 
-  const [settings, setSettings] = useState<SettingsForm>({
-    companyName: APP_NAME,
-    email: '',
-    phone: '',
-    language: 'es',
-    notifications: true,
-    twoFactor: false,
-    theme: 'dark',
-  });
+  const [settingsDraft, setSettingsDraft] = useState<Partial<SettingsForm>>({});
+  const settings: SettingsForm = {
+    companyName:
+      settingsDraft.companyName ?? pickString(remoteSettings, 'companyName', APP_NAME),
+    email: settingsDraft.email ?? pickString(remoteSettings, 'email', ''),
+    phone: settingsDraft.phone ?? pickString(remoteSettings, 'phone', ''),
+    language: settingsDraft.language ?? pickString(remoteSettings, 'language', 'es'),
+    notifications: settingsDraft.notifications ?? true,
+    twoFactor: settingsDraft.twoFactor ?? false,
+    theme: settingsDraft.theme ?? 'light',
+  };
 
-  // Sync local form when remote settings arrive (graceful fallback if shape unknown).
-  useEffect(() => {
-    if (!remoteSettings) return;
-    setSettings((prev) => ({
-      ...prev,
-      companyName: pickString(remoteSettings, 'companyName', prev.companyName),
-      email: pickString(remoteSettings, 'email', prev.email),
-      phone: pickString(remoteSettings, 'phone', prev.phone),
-      language: pickString(remoteSettings, 'language', prev.language),
-    }));
-  }, [remoteSettings]);
-
-  // Change-password modal state.
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
-  const [passwordFeedback, setPasswordFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [passwordFeedback, setPasswordFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const handleChangePassword = async () => {
     setPasswordFeedback(null);
@@ -81,13 +85,14 @@ const Configuracion: React.FC = () => {
   };
 
   const handleSave = () => {
-    // TODO: backend endpoint PATCH /settings does not exist yet — left as TODO.
-    alert('La actualización de configuración aún no está disponible en el backend.');
+    setSaveNotice(
+      'La actualización global de configuración del sistema aún requiere el endpoint PATCH /settings en el servidor.',
+    );
   };
 
   return (
-    <AdminLayout title="Configuración" subtitle="Administra la configuración del sistema">
-      <div className="max-w-4xl space-y-6">
+    <AdminLayout title="Configuración" subtitle="Administra la configuración general de la plataforma">
+      <div className="max-w-3xl space-y-6">
         <AsyncSection
           loading={loading}
           error={error}
@@ -95,45 +100,71 @@ const Configuracion: React.FC = () => {
           loadingMessage="Cargando configuración…"
         >
           {/* Company Settings */}
-          <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl p-8">
-            <div className="flex items-center gap-3 mb-6">
-              <Palette className="w-6 h-6 text-white" />
-              <h2 className="text-xl font-bold text-white">Configuración de Empresa</h2>
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="flex items-center gap-3 mb-5">
+              <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center">
+                <Palette className="w-4 h-4 text-blue-600" aria-hidden="true" />
+              </div>
+              <h2 className="text-lg font-bold text-slate-900">Configuración de Empresa</h2>
             </div>
+
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Nombre de la Empresa</label>
+                <label htmlFor="cfg-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Nombre de la Empresa
+                </label>
                 <input
+                  id="cfg-name"
                   type="text"
                   value={settings.companyName}
-                  onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
+                  onChange={(e) =>
+                    setSettingsDraft((prev) => ({ ...prev, companyName: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Email Administrativo</label>
+                <label htmlFor="cfg-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Email Administrativo
+                </label>
                 <input
+                  id="cfg-email"
                   type="email"
                   value={settings.email}
-                  onChange={(e) => setSettings({ ...settings, email: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
+                  onChange={(e) =>
+                    setSettingsDraft((prev) => ({ ...prev, email: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Teléfono de Contacto</label>
+                <label htmlFor="cfg-phone" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Teléfono de Contacto
+                </label>
                 <input
+                  id="cfg-phone"
                   type="tel"
                   value={settings.phone}
-                  onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
+                  onChange={(e) =>
+                    setSettingsDraft((prev) => ({ ...prev, phone: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Idioma</label>
+                <label htmlFor="cfg-lang" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Idioma
+                </label>
                 <select
+                  id="cfg-lang"
                   value={settings.language}
-                  onChange={(e) => setSettings({ ...settings, language: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
+                  onChange={(e) =>
+                    setSettingsDraft((prev) => ({ ...prev, language: e.target.value }))
+                  }
+                  className={INPUT_CLASS}
                 >
                   <option value="es">Español</option>
                   <option value="en">English</option>
@@ -145,76 +176,90 @@ const Configuracion: React.FC = () => {
         </AsyncSection>
 
         {/* Security Settings */}
-        <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl p-8">
-          <div className="flex items-center gap-3 mb-6">
-            <Lock className="w-6 h-6 text-white" />
-            <h2 className="text-xl font-bold text-white">Seguridad</h2>
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center">
+              <Lock className="w-4 h-4 text-blue-600" aria-hidden="true" />
+            </div>
+            <h2 className="text-lg font-bold text-slate-900">Seguridad</h2>
           </div>
+
           <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg border border-white/10">
+            <div className="flex items-center justify-between gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
               <div>
-                <p className="font-medium text-white">Autenticación de Dos Factores</p>
-                <p className="text-sm text-white/60 mt-1">Requiere verificación adicional al iniciar sesión</p>
+                <p className="text-sm font-semibold text-slate-900">
+                  Autenticación de Dos Factores
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Requiere verificación adicional al iniciar sesión
+                </p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
                   checked={settings.twoFactor}
-                  onChange={(e) => setSettings({ ...settings, twoFactor: e.target.checked })}
+                  onChange={(e) =>
+                    setSettingsDraft((prev) => ({ ...prev, twoFactor: e.target.checked }))
+                  }
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/40"></div>
+                <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-blue-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
               </label>
             </div>
 
             <button
+              type="button"
               onClick={() => setShowPasswordModal((s) => !s)}
-              className="w-full px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl transition-all duration-300"
+              className="w-full px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-semibold text-sm rounded-xl min-h-[44px]"
             >
-              {showPasswordModal ? 'Ocultar' : 'Cambiar Contraseña'}
+              {showPasswordModal ? 'Ocultar cambio de contraseña' : 'Cambiar Contraseña'}
             </button>
 
             {showPasswordModal && (
-              <div className="bg-black/40 border border-white/10 rounded-xl p-6 space-y-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3.5">
                 <input
                   type="password"
                   placeholder="Contraseña actual"
                   value={passwordForm.current}
                   onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+                  className={INPUT_CLASS}
                 />
                 <input
                   type="password"
                   placeholder="Nueva contraseña"
                   value={passwordForm.next}
                   onChange={(e) => setPasswordForm({ ...passwordForm, next: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+                  className={INPUT_CLASS}
                 />
                 <input
                   type="password"
                   placeholder="Confirmar nueva contraseña"
                   value={passwordForm.confirm}
                   onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+                  className={INPUT_CLASS}
                 />
                 {passwordFeedback && (
                   <div
-                    className={`flex items-center gap-2 text-sm ${
-                      passwordFeedback.type === 'success' ? 'text-green-400' : 'text-red-400'
+                    role="status"
+                    className={`flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg border ${
+                      passwordFeedback.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-red-50 border-red-200 text-red-800'
                     }`}
                   >
                     {passwordFeedback.type === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4" />
+                      <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
                     ) : (
-                      <AlertCircle className="w-4 h-4" />
+                      <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     )}
-                    {passwordFeedback.text}
+                    <span>{passwordFeedback.text}</span>
                   </div>
                 )}
                 <button
+                  type="button"
                   onClick={handleChangePassword}
                   disabled={savingPassword}
-                  className="w-full px-6 py-3 bg-white text-black font-semibold rounded-xl hover:bg-gray-100 transition-all disabled:opacity-50"
+                  className="w-full px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl disabled:opacity-50 min-h-[44px]"
                 >
                   {savingPassword ? 'Guardando…' : 'Confirmar cambio'}
                 </button>
@@ -224,42 +269,77 @@ const Configuracion: React.FC = () => {
         </div>
 
         {/* Notifications */}
-        <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl p-8">
-          <div className="flex items-center gap-3 mb-6">
-            <Bell className="w-6 h-6 text-white" />
-            <h2 className="text-xl font-bold text-white">Notificaciones</h2>
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center">
+              <Bell className="w-4 h-4 text-blue-600" aria-hidden="true" />
+            </div>
+            <h2 className="text-lg font-bold text-slate-900">Notificaciones</h2>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-3">
             {[
-              { label: 'Notificaciones por Email', desc: 'Recibe alertas importantes por correo electrónico' },
-              { label: 'Notificaciones del Sistema', desc: 'Recibe notificaciones en tiempo real en el dashboard' },
-              { label: 'Reportes Semanales', desc: 'Recibe un resumen semanal de actividades' },
+              {
+                label: 'Notificaciones por Email',
+                desc: 'Recibe alertas importantes por correo electrónico',
+              },
+              {
+                label: 'Notificaciones del Sistema',
+                desc: 'Recibe notificaciones en tiempo real en el dashboard',
+              },
+              {
+                label: 'Reportes Semanales',
+                desc: 'Recibe un resumen semanal de actividades',
+              },
             ].map((notif, idx) => (
-              <div key={idx} className="flex items-center justify-between p-4 bg-white/5 rounded-lg border border-white/10">
+              <div
+                key={idx}
+                className="flex items-center justify-between gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200"
+              >
                 <div>
-                  <p className="font-medium text-white">{notif.label}</p>
-                  <p className="text-sm text-white/60 mt-1">{notif.desc}</p>
+                  <p className="text-sm font-semibold text-slate-900">{notif.label}</p>
+                  <p className="text-xs text-slate-600 mt-0.5">{notif.desc}</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
-                  <input type="checkbox" defaultChecked={idx === 0 || idx === 1} className="sr-only peer" />
-                  <div className="w-11 h-6 bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/40"></div>
+                  <input
+                    type="checkbox"
+                    defaultChecked={idx === 0 || idx === 1}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-blue-600 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
                 </label>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Save Button */}
-        <div className="flex gap-4">
-          <button
-            onClick={handleSave}
-            className="flex items-center gap-2 px-8 py-3 bg-white text-black font-semibold rounded-xl hover:bg-gray-100 transition-all duration-300 shadow-lg"
+        {saveNotice && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm"
           >
-            <Save className="w-5 h-5" />
-            Guardar Cambios
+            <Info className="w-4 h-4 mt-0.5 flex-shrink-0 text-blue-600" aria-hidden="true" />
+            <span>{saveNotice}</span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleSave}
+            className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl min-h-[44px]"
+          >
+            <Save className="w-4 h-4" aria-hidden="true" />
+            <span>Guardar Cambios</span>
           </button>
-          <button className="px-8 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl transition-all duration-300">
-            Cancelar
+          <button
+            type="button"
+            onClick={() => {
+              setSettingsDraft({});
+              setSaveNotice(null);
+            }}
+            className="px-6 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold text-sm rounded-xl min-h-[44px]"
+          >
+            Restablecer
           </button>
         </div>
       </div>

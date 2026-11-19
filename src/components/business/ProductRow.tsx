@@ -1,5 +1,6 @@
 import React from 'react';
 import { Edit, Trash2, Eye } from 'lucide-react';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface Product {
   id: string;
@@ -23,101 +24,82 @@ export const ProductRow: React.FC<ProductRowProps> = ({
   onDelete,
   onView,
 }) => {
-  const statusStyles = {
-    'En Stock': 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
-    'Bajo Stock': 'bg-amber-500/15 text-amber-400 border-amber-500/25',
-    'Agotado': 'bg-red-500/15 text-red-400 border-red-500/25',
-  };
-
   const stockColor =
     product.stock > 20
-      ? 'text-emerald-400'
+      ? 'text-emerald-700'
       : product.stock > 5
-      ? 'text-amber-400'
-      : 'text-red-400';
+      ? 'text-amber-700'
+      : 'text-red-700';
+
+  const tone =
+    product.status === 'En Stock'
+      ? 'emerald'
+      : product.status === 'Bajo Stock'
+      ? 'amber'
+      : 'red';
 
   return (
-    <tr className="group hover:bg-white/[0.03] transition-all duration-300 border-b border-white/[0.05] last:border-b-0">
-      {/* Product Name */}
-      <td className="px-6 py-4">
+    <tr className="hover:bg-slate-50 border-b border-slate-200 last:border-b-0">
+      <td className="px-5 py-3.5">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-blue-500/10 border border-blue-500/15 flex items-center justify-center flex-shrink-0">
-            <span className="text-xs font-bold text-blue-400">
+          <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center flex-shrink-0">
+            <span className="text-xs font-bold text-blue-700">
               {product.name.charAt(0)}
             </span>
           </div>
           <div>
-            <p className="text-sm font-semibold text-white/90 group-hover:text-white transition-colors duration-300">
-              {product.name}
-            </p>
-            <p className="text-xs text-white/35">{product.id}</p>
+            <p className="text-sm font-semibold text-slate-900">{product.name}</p>
+            <p className="text-xs text-slate-600 font-mono">{product.id}</p>
           </div>
         </div>
       </td>
 
-      {/* Category */}
-      <td className="px-6 py-4">
-        <span className="px-2.5 py-1 bg-white/[0.06] border border-white/[0.08] rounded-lg text-xs font-medium text-white/60">
+      <td className="px-5 py-3.5">
+        <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-medium text-slate-700">
           {product.category}
         </span>
       </td>
 
-      {/* Stock */}
-      <td className="px-6 py-4">
-        <div className="flex items-center gap-2">
+      <td className="px-5 py-3.5">
+        <div className="flex items-center gap-1.5 tabular-nums">
           <span className={`text-sm font-bold ${stockColor}`}>{product.stock}</span>
-          <span className="text-xs text-white/30">uds</span>
+          <span className="text-xs text-slate-600">unidades</span>
         </div>
       </td>
 
-      {/* Price */}
-      <td className="px-6 py-4">
-        <span className="text-sm font-semibold text-white/85">{product.price}</span>
+      <td className="px-5 py-3.5">
+        <span className="text-sm font-semibold text-slate-900 tabular-nums">{product.price}</span>
       </td>
 
-      {/* Status Badge */}
-      <td className="px-6 py-4">
-        <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-            statusStyles[product.status]
-          }`}
-        >
-          <span
-            className={`w-1.5 h-1.5 rounded-full ${
-              product.status === 'En Stock'
-                ? 'bg-emerald-400'
-                : product.status === 'Bajo Stock'
-                ? 'bg-amber-400'
-                : 'bg-red-400'
-            }`}
-          />
-          {product.status}
-        </span>
+      <td className="px-5 py-3.5">
+        <StatusBadge label={product.status} tone={tone} showDot />
       </td>
 
-      {/* Actions */}
-      <td className="px-6 py-4">
-        <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+      <td className="px-5 py-3.5">
+        <div className="flex items-center justify-center gap-1">
           <button
+            type="button"
             onClick={() => onView?.(product.id)}
-            className="p-2 hover:bg-blue-500/10 rounded-lg transition-all duration-300 text-white/40 hover:text-blue-400"
-            title="Ver detalles"
+            aria-label="Ver detalles"
+            className="p-2 hover:bg-blue-50 rounded-lg text-slate-600 hover:text-blue-700 min-h-[38px] min-w-[38px] inline-flex items-center justify-center"
           >
-            <Eye className="w-4 h-4" />
+            <Eye className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => onEdit?.(product.id)}
-            className="p-2 hover:bg-white/[0.08] rounded-lg transition-all duration-300 text-white/40 hover:text-white"
-            title="Editar"
+            aria-label="Editar"
+            className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900 min-h-[38px] min-w-[38px] inline-flex items-center justify-center"
           >
-            <Edit className="w-4 h-4" />
+            <Edit className="w-4 h-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => onDelete?.(product.id)}
-            className="p-2 hover:bg-red-500/10 rounded-lg transition-all duration-300 text-white/40 hover:text-red-400"
-            title="Eliminar"
+            aria-label="Eliminar"
+            className="p-2 hover:bg-red-50 rounded-lg text-slate-600 hover:text-red-700 min-h-[38px] min-w-[38px] inline-flex items-center justify-center"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </td>

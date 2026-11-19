@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { CheckCircle, XCircle, Clock, AlertCircle, ChevronDown } from 'lucide-react';
+import { CheckCircle, XCircle, ChevronDown } from 'lucide-react';
+import { StatusBadge } from '../ui/StatusBadge';
 
 export interface Request {
   id: string;
@@ -14,225 +15,166 @@ interface RequestTableProps {
   requests?: Request[];
 }
 
-const getStatusIcon = (status: string) => {
-  switch (status) {
-    case 'approved':
-      return <CheckCircle className="w-5 h-5 text-green-400" />;
-    case 'rejected':
-      return <XCircle className="w-5 h-5 text-red-400" />;
-    case 'pending':
-      return <Clock className="w-5 h-5 text-yellow-400" />;
-    default:
-      return <AlertCircle className="w-5 h-5 text-white/40" />;
-  }
-};
-
-const getStatusBadge = (status: string) => {
-  switch (status) {
-    case 'approved':
-      return 'bg-green-500/20 text-green-400 border-green-500/30';
-    case 'rejected':
-      return 'bg-red-500/20 text-red-400 border-red-500/30';
-    case 'pending':
-      return 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30';
-    default:
-      return 'bg-white/10 text-white/60 border-white/20';
-  }
-};
-
-const mockRequests: Request[] = [
+const DEFAULT_REQUESTS: Request[] = [
   {
     id: 'REQ-001',
-    provider: 'TechSupply Corp',
-    product: 'Server Components',
-    date: '2024-05-10',
+    provider: 'Licorería Demo Wask',
+    product: 'Cerveza Pilsen 630ml',
+    date: '2026-11-10',
     status: 'pending',
-    quantity: 15,
+    quantity: 24,
   },
   {
     id: 'REQ-002',
-    provider: 'Global Industries',
-    product: 'Network Equipment',
-    date: '2024-05-09',
+    provider: 'Licorería El Tambo Peruano',
+    product: 'Pisco Quebranta 750ml',
+    date: '2026-11-09',
     status: 'approved',
-    quantity: 8,
-  },
-  {
-    id: 'REQ-003',
-    provider: 'Premium Parts Inc',
-    product: 'Storage Solutions',
-    date: '2024-05-08',
-    status: 'rejected',
     quantity: 12,
-  },
-  {
-    id: 'REQ-004',
-    provider: 'Digital Solutions Ltd',
-    product: 'Software Licenses',
-    date: '2024-05-07',
-    status: 'approved',
-    quantity: 50,
-  },
-  {
-    id: 'REQ-005',
-    provider: 'Enterprise Systems',
-    product: 'Database Services',
-    date: '2024-05-06',
-    status: 'pending',
-    quantity: 5,
   },
 ];
 
 export const RequestTable: React.FC<RequestTableProps> = ({
-  requests = mockRequests,
+  requests = DEFAULT_REQUESTS,
 }) => {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [localRequests, setLocalRequests] = useState<Request[]>(requests);
 
   const handleApprove = (id: string) => {
-    setLocalRequests(
-      localRequests.map((req) =>
-        req.id === id ? { ...req, status: 'approved' as const } : req
-      )
+    setLocalRequests((prev) =>
+      prev.map((req) => (req.id === id ? { ...req, status: 'approved' as const } : req)),
     );
   };
 
   const handleReject = (id: string) => {
-    setLocalRequests(
-      localRequests.map((req) =>
-        req.id === id ? { ...req, status: 'rejected' as const } : req
-      )
+    setLocalRequests((prev) =>
+      prev.map((req) => (req.id === id ? { ...req, status: 'rejected' as const } : req)),
     );
   };
 
   return (
-    <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
-      {/* Table Header */}
-      <div className="px-6 py-4 border-b border-white/10 bg-white/5">
-        <h3 className="text-lg font-semibold text-white">Solicitudes Recientes</h3>
-        <p className="text-sm text-white/50 mt-1">
+    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+      <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/70">
+        <h2 className="text-base font-semibold text-slate-900">Solicitudes Recientes</h2>
+        <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
           {localRequests.length} solicitudes registradas
         </p>
       </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full">
+      <div tabIndex={0} role="region" aria-label="Solicitudes recientes" className="overflow-x-auto">
+        <table className="w-full border-collapse">
           <thead>
-            <tr className="border-b border-white/10 bg-white/5 hover:bg-white/10 transition-colors duration-300">
-              <th className="px-6 py-4 text-left text-xs font-semibold text-white/70 uppercase tracking-wider">
-                ID
-              </th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-white/70 uppercase tracking-wider">
-                Proveedor
-              </th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-white/70 uppercase tracking-wider">
-                Producto
-              </th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-white/70 uppercase tracking-wider">
-                Fecha
-              </th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-white/70 uppercase tracking-wider">
-                Cantidad
-              </th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-white/70 uppercase tracking-wider">
-                Estado
-              </th>
-              <th className="px-6 py-4 text-center text-xs font-semibold text-white/70 uppercase tracking-wider">
-                Acciones
-              </th>
+            <tr className="border-b border-slate-200 bg-slate-50">
+              {['ID', 'Proveedor', 'Producto', 'Fecha', 'Cantidad', 'Estado', 'Acciones'].map(
+                (h) => (
+                  <th
+                    key={h}
+                    className="px-4 py-3 text-left text-xs font-semibold text-slate-600 whitespace-nowrap"
+                  >
+                    {h}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/10">
+          <tbody className="divide-y divide-slate-200">
             {localRequests.map((request) => (
               <React.Fragment key={request.id}>
-                <tr className="hover:bg-white/5 transition-colors duration-300 group">
-                  <td className="px-6 py-4 text-sm font-semibold text-white/80">
+                <tr className="hover:bg-slate-50">
+                  <td className="px-4 py-3.5 text-sm font-mono font-semibold text-slate-800 tabular-nums">
                     {request.id}
                   </td>
-                  <td className="px-6 py-4 text-sm text-white/70">{request.provider}</td>
-                  <td className="px-6 py-4 text-sm text-white/70">{request.product}</td>
-                  <td className="px-6 py-4 text-sm text-white/70">
-                    {new Date(request.date).toLocaleDateString('es-ES')}
+                  <td className="px-4 py-3.5 text-sm text-slate-700">{request.provider}</td>
+                  <td className="px-4 py-3.5 text-sm text-slate-700">{request.product}</td>
+                  <td className="px-4 py-3.5 text-sm text-slate-600 tabular-nums">
+                    {new Date(request.date).toLocaleDateString('es-PE')}
                   </td>
-                  <td className="px-6 py-4 text-sm text-white/70">
-                    <span className="px-3 py-1 bg-white/10 rounded-full text-white/80">
+                  <td className="px-4 py-3.5 text-sm text-slate-800 tabular-nums">
+                    <span className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-full text-xs font-semibold">
                       {request.quantity}
                     </span>
                   </td>
-                  <td className="px-6 py-4">
-                    <div
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold ${getStatusBadge(
-                        request.status
-                      )}`}
-                    >
-                      {getStatusIcon(request.status)}
-                      <span className="capitalize">
-                        {request.status === 'pending'
+                  <td className="px-4 py-3.5">
+                    <StatusBadge
+                      label={
+                        request.status === 'pending'
                           ? 'Pendiente'
                           : request.status === 'approved'
                           ? 'Aprobado'
-                          : 'Rechazado'}
-                      </span>
-                    </div>
+                          : 'Rechazado'
+                      }
+                      tone={
+                        request.status === 'approved'
+                          ? 'emerald'
+                          : request.status === 'rejected'
+                          ? 'red'
+                          : 'amber'
+                      }
+                      showDot
+                    />
                   </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center justify-center gap-2">
-                      <button
-                        onClick={() => setExpandedRow(expandedRow === request.id ? null : request.id)}
-                        className="p-2 hover:bg-white/10 rounded-lg transition-all duration-300 text-white/60 hover:text-white"
-                        title="Expandir"
-                      >
-                        <ChevronDown
-                          className={`w-4 h-4 transition-transform duration-300 ${
-                            expandedRow === request.id ? 'rotate-180' : ''
-                          }`}
-                        />
-                      </button>
-                    </div>
+                  <td className="px-4 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedRow(expandedRow === request.id ? null : request.id)
+                      }
+                      aria-label={`Expandir ${request.id}`}
+                      aria-expanded={expandedRow === request.id}
+                      className="p-2 hover:bg-slate-100 rounded-lg text-slate-600 hover:text-slate-900 min-h-[38px] min-w-[38px] inline-flex items-center justify-center"
+                    >
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform ${
+                          expandedRow === request.id ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
                   </td>
                 </tr>
 
-                {/* Expanded Row */}
                 {expandedRow === request.id && (
-                  <tr className="bg-white/5 border-b border-white/10">
-                    <td colSpan={7} className="px-6 py-4">
+                  <tr className="bg-slate-50/70">
+                    <td colSpan={7} className="px-5 py-4">
                       <div className="space-y-4">
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                           <div>
-                            <p className="text-xs text-white/50 uppercase">Proveedor</p>
-                            <p className="text-sm font-medium text-white">{request.provider}</p>
+                            <p className="text-xs text-slate-600">Proveedor</p>
+                            <p className="font-medium text-slate-900">{request.provider}</p>
                           </div>
                           <div>
-                            <p className="text-xs text-white/50 uppercase">Producto</p>
-                            <p className="text-sm font-medium text-white">{request.product}</p>
+                            <p className="text-xs text-slate-600">Producto</p>
+                            <p className="font-medium text-slate-900">{request.product}</p>
                           </div>
                           <div>
-                            <p className="text-xs text-white/50 uppercase">Cantidad</p>
-                            <p className="text-sm font-medium text-white">{request.quantity}</p>
+                            <p className="text-xs text-slate-600">Cantidad</p>
+                            <p className="font-medium text-slate-900 tabular-nums">
+                              {request.quantity}
+                            </p>
                           </div>
                           <div>
-                            <p className="text-xs text-white/50 uppercase">Fecha</p>
-                            <p className="text-sm font-medium text-white">
-                              {new Date(request.date).toLocaleDateString('es-ES')}
+                            <p className="text-xs text-slate-600">Fecha</p>
+                            <p className="font-medium text-slate-900 tabular-nums">
+                              {new Date(request.date).toLocaleDateString('es-PE')}
                             </p>
                           </div>
                         </div>
 
                         {request.status === 'pending' && (
-                          <div className="flex gap-3 pt-4 border-t border-white/10">
+                          <div className="flex flex-wrap gap-3 pt-3 border-t border-slate-200">
                             <button
+                              type="button"
                               onClick={() => handleApprove(request.id)}
-                              className="flex-1 px-4 py-2 bg-green-500/20 hover:bg-green-500/30 text-green-400 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-2 border border-green-500/30"
+                              className="px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-sm font-semibold inline-flex items-center gap-2 min-h-[40px]"
                             >
-                              <CheckCircle className="w-4 h-4" />
+                              <CheckCircle className="w-4 h-4" aria-hidden="true" />
                               Aprobar
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleReject(request.id)}
-                              className="flex-1 px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg font-semibold transition-all duration-300 flex items-center justify-center gap-2 border border-red-500/30"
+                              className="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 rounded-xl text-sm font-semibold inline-flex items-center gap-2 min-h-[40px]"
                             >
-                              <XCircle className="w-4 h-4" />
+                              <XCircle className="w-4 h-4" aria-hidden="true" />
                               Rechazar
                             </button>
                           </div>
