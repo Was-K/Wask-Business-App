@@ -15,6 +15,11 @@ function formatCurrency(val: number | undefined): string {
   return `S/ ${Number(val).toLocaleString('es-PE', { maximumFractionDigits: 2 })}`;
 }
 
+function num(value: unknown): number {
+  const n = typeof value === 'string' ? Number(value) : value;
+  return typeof n === 'number' && Number.isFinite(n) ? n : 0;
+}
+
 function approvalBadge(status?: string) {
   switch (status) {
     case 'APPROVED': return 'bg-green-500/15 text-green-400 border-green-500/25';
@@ -36,11 +41,12 @@ const BusinessDashboard: React.FC = () => {
   const fetchDashboard = useCallback(async () => {
     const [summary, products] = await Promise.allSettled([
       dashboardService.getDashboardSummary(),
-      productsService.getProducts({ pageSize: 6 }),
+      productsService.getProducts(),
     ]);
     return {
       summary: summary.status === 'fulfilled' ? summary.value : null,
-      products: products.status === 'fulfilled' ? products.value : [],
+      // El backend no pagina este listado: mostramos los 6 más recientes.
+      products: products.status === 'fulfilled' ? products.value.slice(0, 6) : [],
     };
   }, []);
 
@@ -73,41 +79,41 @@ const BusinessDashboard: React.FC = () => {
           <StatsCard
             icon={DollarSign}
             label="Ventas totales"
-            value={typeof s.totalRevenue === 'number' ? s.totalRevenue : 0}
+            value={num(s.totalRevenue)}
             prefix="S/ "
-            change={typeof s.totalRevenue === 'number' ? '' : 'Sin datos'}
+            change=""
             changeType="up"
             accentColor="emerald"
           />
           <StatsCard
             icon={ShoppingBag}
             label="Pedidos pendientes"
-            value={typeof s.pendingOrders === 'number' ? s.pendingOrders : 0}
-            change={typeof s.pendingOrders === 'number' ? '' : 'Sin datos'}
+            value={num(s.pendingOrders)}
+            change=""
             changeType="neutral"
             accentColor="violet"
           />
           <StatsCard
             icon={Package}
-            label="Productos activos"
-            value={typeof s.totalProducts === 'number' ? s.totalProducts : 0}
-            change={typeof s.totalProducts === 'number' ? '' : 'Sin datos'}
+            label="Productos en catálogo"
+            value={num(s.totalProducts)}
+            change=""
             changeType="neutral"
             accentColor="blue"
           />
           <StatsCard
             icon={Clock}
             label="Pendientes de aprobación"
-            value={typeof s.productsPendingApproval === 'number' ? s.productsPendingApproval : 0}
-            change={typeof s.productsPendingApproval === 'number' ? '' : 'Sin datos'}
+            value={num(s.productsPendingApproval)}
+            change=""
             changeType="neutral"
             accentColor="cyan"
           />
           <StatsCard
             icon={AlertTriangle}
             label="Stock bajo"
-            value={typeof s.lowStockItems === 'number' ? s.lowStockItems : 0}
-            change={typeof s.lowStockItems === 'number' ? '' : 'Sin datos'}
+            value={num(s.lowStockItems)}
+            change=""
             changeType="down"
             accentColor="cyan"
           />

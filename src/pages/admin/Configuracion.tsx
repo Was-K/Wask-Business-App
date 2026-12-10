@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { AsyncSection } from '../../components/AsyncSection';
 import { Save, Lock, Bell, Palette, AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -18,15 +18,10 @@ interface SettingsForm {
   theme: string;
 }
 
-function pickString(obj: AppSettings | null, key: string, fallback: string): string {
-  if (!obj) return fallback;
-  const v = obj[key];
-  return typeof v === 'string' ? v : fallback;
-}
 
 const Configuracion: React.FC = () => {
   const fetcher = useCallback(() => settingsService.getSettings(), []);
-  const { data: remoteSettings, loading, error, refetch } = useApiResource<AppSettings>(fetcher);
+  const { loading, error, refetch } = useApiResource<AppSettings>(fetcher);
 
   const [settings, setSettings] = useState<SettingsForm>({
     companyName: APP_NAME,
@@ -37,18 +32,6 @@ const Configuracion: React.FC = () => {
     twoFactor: false,
     theme: 'dark',
   });
-
-  // Sync local form when remote settings arrive (graceful fallback if shape unknown).
-  useEffect(() => {
-    if (!remoteSettings) return;
-    setSettings((prev) => ({
-      ...prev,
-      companyName: pickString(remoteSettings, 'companyName', prev.companyName),
-      email: pickString(remoteSettings, 'email', prev.email),
-      phone: pickString(remoteSettings, 'phone', prev.phone),
-      language: pickString(remoteSettings, 'language', prev.language),
-    }));
-  }, [remoteSettings]);
 
   // Change-password modal state.
   const [showPasswordModal, setShowPasswordModal] = useState(false);

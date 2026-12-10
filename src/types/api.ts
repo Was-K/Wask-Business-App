@@ -114,12 +114,15 @@ export interface Product {
   description?: string | null;
   category: string;
   subcategory?: string | null;
-  images?: unknown;
+  images?: string[] | null;
   businessId: string;
   minimumStock?: number;
   maximumStock?: number | null;
   price: number | string;
   currency?: string;
+  brand?: string | null;
+  volumeMl?: number | null;
+  alcoholPercentage?: number | string | null;
   status: ProductStatus;
   approvalStatus?: ProductApprovalStatus;
   rejectionReason?: string | null;
@@ -130,6 +133,7 @@ export interface Product {
   inventory?: InventoryItem[];
 }
 
+/** Campos EXACTOS de CreateProductDto del backend (forbidNonWhitelisted). */
 export interface CreateProductDto {
   sku: string;
   name: string;
@@ -138,11 +142,12 @@ export interface CreateProductDto {
   description?: string;
   barcode?: string;
   subcategory?: string;
-  images?: unknown;
+  brand?: string;
+  volumeMl?: number;
+  alcoholPercentage?: number;
+  images?: string[];
   minimumStock?: number;
   maximumStock?: number;
-  status?: ProductStatus;
-  businessId?: string;
 }
 
 export type UpdateProductDto = Partial<CreateProductDto>;
@@ -153,15 +158,38 @@ export interface CreateBusinessDto {
   address?: string;
   phone?: string;
   industry?: string;
+  logo?: string;
 }
 
-export type UpdateBusinessDto = Partial<CreateBusinessDto>;
+export type UpdateBusinessDto = Partial<CreateBusinessDto> & {
+  /** ACTIVE = abierta (recibe pedidos), PAUSED = cerrada. SUSPENDED solo ADMIN. */
+  operationalStatus?: OperationalStatus;
+};
 
 export interface OrderItem {
+  id?: string;
   productId: string;
   quantity: number;
-  unitPrice?: number;
-  product?: Product;
+  unitPrice?: number | string;
+  total?: number | string;
+  product?: Pick<Product, 'id' | 'name' | 'sku' | 'price'>;
+}
+
+export type PaymentMethod = 'CASH' | 'YAPE' | 'PLIN' | 'CARD_ON_DELIVERY';
+
+export interface OrderPerson {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string | null;
+  email?: string;
+}
+
+export interface OrderEvent {
+  id: string;
+  status: OrderStatus;
+  message?: string | null;
+  createdAt: string;
 }
 
 export interface Order {
@@ -177,12 +205,30 @@ export interface Order {
   taxTotal?: number | string;
   grandTotal?: number | string;
   currency?: string;
-  notes?: string;
-  deliveryAddress?: string;
-  customer?: User;
-  business?: Business;
+  notes?: string | null;
+  deliveryAddress?: string | null;
+  paymentMethod?: PaymentMethod | null;
+  customer?: OrderPerson;
+  deliveryUser?: OrderPerson | null;
+  business?: Pick<Business, 'id' | 'companyName' | 'address' | 'phone'>;
+  events?: OrderEvent[];
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** Repartidor tal como lo devuelve GET /users?role=DELIVERY. */
+export interface DeliveryUser extends User {
+  deliveredOrders?: number;
+  activeOrders?: number;
+  lastLogin?: string | null;
+}
+
+export interface CreateDeliveryUserDto {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  password: string;
 }
 
 export interface CreateOrderDto {
@@ -215,7 +261,10 @@ export interface AdminOverview {
   pendingBusinesses?: number;
   pendingProducts?: number;
   totalOrders?: number;
-  totalRevenue?: number;
+  totalRevenue?: number | string;
+  totalDeliveryUsers?: number;
+  pendingDeliveryUsers?: number;
+  activeOrders?: number;
   [key: string]: unknown;
 }
 

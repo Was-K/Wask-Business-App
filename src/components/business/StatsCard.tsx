@@ -126,13 +126,14 @@ export const StatsCard: React.FC<StatsCardProps> = ({
           {prefix}{formattedValue}{suffix}
         </h3>
 
-        {/* Change Indicator */}
-        <div className="flex items-center gap-1.5">
-          <span className={`text-xs font-semibold ${changeColor}`}>
-            {changeIcon} {change}
-          </span>
-          <span className="text-xs text-white/30">vs mes anterior</span>
-        </div>
+        {/* Nota opcional (sin comparativos inventados) */}
+        {change && (
+          <div className="flex items-center gap-1.5">
+            <span className={`text-xs font-semibold ${changeColor}`}>
+              {changeIcon} {change}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

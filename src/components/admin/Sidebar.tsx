@@ -11,6 +11,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Shield,
+  Receipt,
+  Bike,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -24,6 +26,8 @@ export const Sidebar: React.FC = () => {
     { icon: ClipboardList, label: 'Solicitudes', path: '/admin/solicitudes' },
     { icon: ShoppingCart, label: 'Negocios', path: '/admin/proveedores' },
     { icon: Package, label: 'Productos', path: '/admin/productos' },
+    { icon: Receipt, label: 'Pedidos', path: '/admin/pedidos' },
+    { icon: Bike, label: 'Repartidores', path: '/admin/repartidores' },
     { icon: BarChart3, label: 'Reportes', path: '/admin/reportes' },
     { icon: Settings, label: 'Configuración', path: '/admin/configuracion' },
   ];
@@ -102,7 +106,7 @@ export const Sidebar: React.FC = () => {
           <div className="absolute inset-0 bg-gradient-to-r from-red-500/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
           <LogOut className="w-5 h-5 flex-shrink-0 relative z-10" />
           {!isCollapsed && (
-            <span className="text-sm font-medium relative z-10">Logout</span>
+            <span className="text-sm font-medium relative z-10">Cerrar sesión</span>
           )}
         </button>
         {isCollapsed && (

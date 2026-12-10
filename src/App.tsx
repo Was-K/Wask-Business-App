@@ -10,6 +10,8 @@ import Proveedores from './pages/admin/Proveedores';
 import Productos from './pages/admin/Productos';
 import Reportes from './pages/admin/Reportes';
 import Configuracion from './pages/admin/Configuracion';
+import Pedidos from './pages/admin/Pedidos';
+import Repartidores from './pages/admin/Repartidores';
 
 // Business Pages
 import BusinessDashboard from './pages/business/BusinessDashboard';
@@ -61,6 +63,22 @@ function App() {
             element={
               <ProtectedRoute requiredRole="ADMIN">
                 <Productos />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/pedidos"
+            element={
+              <ProtectedRoute requiredRole="ADMIN">
+                <Pedidos />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/repartidores"
+            element={
+              <ProtectedRoute requiredRole="ADMIN">
+                <Repartidores />
               </ProtectedRoute>
             }
           />

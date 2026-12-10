@@ -12,9 +12,8 @@ export interface ProductsQuery {
   category?: string;
   status?: ProductStatus;
   approvalStatus?: ProductApprovalStatus;
+  /** Solo ADMIN puede filtrar por negocio ajeno. */
   businessId?: string;
-  page?: number;
-  pageSize?: number;
   [key: string]: string | number | boolean | undefined | null;
 }
 

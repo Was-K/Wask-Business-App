@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { BusinessLayout } from '../../components/business/BusinessLayout';
 import { useApiResource } from '../../hooks/useApiResource';
 import { businessService } from '../../services/businessService';
@@ -6,7 +6,8 @@ import { authService, type ChangePasswordPayload } from '../../services/authServ
 import { useAuth } from '../../context/AuthContext';
 import { AsyncSection } from '../../components/AsyncSection';
 import { useNavigate } from 'react-router-dom';
-import { User, Bell, Shield, Save, AlertCircle, CheckCircle2, Trash2 } from 'lucide-react';
+import { Bell, Shield, AlertCircle, CheckCircle2, Trash2 } from 'lucide-react';
+import { BusinessProfileForm, StoreStatusCard } from '../../components/business/BusinessSettingsCards';
 
 const BusinessConfiguracion: React.FC = () => {
   const { user, logout } = useAuth();
@@ -15,14 +16,6 @@ const BusinessConfiguracion: React.FC = () => {
   const fetcher = useCallback(() => businessService.getMyBusiness(), []);
   const { data: business, loading, error, refetch } = useApiResource(fetcher);
 
-  // Business form
-  const [bizForm, setBizForm] = useState({
-    companyName: '',
-    address: '',
-    phone: '',
-    industry: '',
-  });
-
   // Password form
   const [pwForm, setPwForm] = useState<ChangePasswordPayload>({
     currentPassword: '',
@@ -30,50 +23,11 @@ const BusinessConfiguracion: React.FC = () => {
   });
   const [pwConfirm, setPwConfirm] = useState('');
 
-  const [bizSaving, setBizSaving] = useState(false);
-  const [bizMsg, setBizMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [pwSaving, setPwSaving] = useState(false);
   const [pwMsg, setPwMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  // Seed form when data arrives
-  useEffect(() => {
-    if (business) {
-      setBizForm({
-        companyName: business.companyName ?? '',
-        address: business.address ?? '',
-        phone: business.phone ?? '',
-        industry: business.industry ?? '',
-      });
-    }
-  }, [business]);
-
-  const handleBizChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setBizForm((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleSaveBiz = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setBizSaving(true);
-    setBizMsg(null);
-    try {
-      await businessService.updateMyBusiness({
-        companyName: bizForm.companyName,
-        address: bizForm.address || undefined,
-        phone: bizForm.phone || undefined,
-        industry: bizForm.industry || undefined,
-      });
-      setBizMsg({ type: 'success', text: 'Perfil del negocio actualizado correctamente.' });
-      refetch();
-    } catch (err) {
-      setBizMsg({ type: 'error', text: err instanceof Error ? err.message : 'Error al guardar' });
-    } finally {
-      setBizSaving(false);
-    }
-  };
 
   const handleSavePw = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -163,90 +117,12 @@ const BusinessConfiguracion: React.FC = () => {
           onRetry={refetch}
           loadingMessage="Cargando configuración…"
         >
-          {/* Business profile */}
-          <form onSubmit={handleSaveBiz}>
-            <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-2xl overflow-hidden mb-6">
-              <div className="px-6 py-4 border-b border-white/[0.06] flex items-center gap-3">
-                <div className="w-9 h-9 rounded-lg bg-blue-500/12 border border-blue-500/15 flex items-center justify-center">
-                  <User className="w-4 h-4 text-blue-400" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-white">Perfil del negocio</h3>
-                  <p className="text-xs text-white/35">Información visible en el marketplace</p>
-                </div>
-              </div>
-              <div className="p-6 space-y-4">
-                {bizMsg && (
-                  <div className={`flex items-start gap-2 p-3 rounded-xl text-xs border ${
-                    bizMsg.type === 'success'
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                      : 'bg-red-500/10 border-red-500/30 text-red-300'
-                  }`}>
-                    {bizMsg.type === 'success'
-                      ? <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                      : <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />}
-                    {bizMsg.text}
-                  </div>
-                )}
-                <div>
-                  <label className="block text-xs font-medium text-white/50 mb-2">Nombre del negocio</label>
-                  <input
-                    name="companyName"
-                    value={bizForm.companyName}
-                    onChange={handleBizChange}
-                    className="w-full px-4 py-2.5 bg-white/[0.06] border border-white/[0.1] rounded-xl text-sm text-white placeholder-white/30 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30 transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-white/50 mb-2">Identificador (RUC / DNI)</label>
-                  <input
-                    value={business?.businessIdentifier ?? ''}
-                    readOnly
-                    className="w-full px-4 py-2.5 bg-white/[0.03] border border-white/[0.06] rounded-xl text-sm text-white/40 outline-none cursor-not-allowed"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-white/50 mb-2">Dirección</label>
-                  <input
-                    name="address"
-                    value={bizForm.address}
-                    onChange={handleBizChange}
-                    className="w-full px-4 py-2.5 bg-white/[0.06] border border-white/[0.1] rounded-xl text-sm text-white placeholder-white/30 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30 transition-all"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-white/50 mb-2">Teléfono</label>
-                    <input
-                      name="phone"
-                      value={bizForm.phone}
-                      onChange={handleBizChange}
-                      className="w-full px-4 py-2.5 bg-white/[0.06] border border-white/[0.1] rounded-xl text-sm text-white placeholder-white/30 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30 transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-white/50 mb-2">Industria</label>
-                    <input
-                      name="industry"
-                      value={bizForm.industry}
-                      onChange={handleBizChange}
-                      className="w-full px-4 py-2.5 bg-white/[0.06] border border-white/[0.1] rounded-xl text-sm text-white placeholder-white/30 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500/30 transition-all"
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="submit"
-                    disabled={bizSaving}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-blue-500 hover:bg-blue-600 text-white font-semibold text-sm rounded-xl shadow-lg shadow-blue-500/25 transition-all disabled:opacity-50"
-                  >
-                    <Save className="w-4 h-4" />
-                    {bizSaving ? 'Guardando…' : 'Guardar negocio'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </form>
+          {business && (
+            <>
+              <StoreStatusCard business={business} onChanged={() => refetch({ silent: true })} />
+              <BusinessProfileForm key={business.id} business={business} onSaved={() => refetch({ silent: true })} />
+            </>
+          )}
 
           {/* User info (read-only email) */}
           <div className="bg-black/35 backdrop-blur-2xl border border-white/[0.08] rounded-2xl overflow-hidden mb-6">

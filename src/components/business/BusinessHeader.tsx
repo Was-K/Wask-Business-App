@@ -1,7 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Search, Bell, User, ChevronDown, LogOut, Settings } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useApiResource, usePolling } from '../../hooks/useApiResource';
+import { ordersService } from '../../services/ordersService';
+import { formatMoney, minutesSince } from '../orders/orderFormat';
 
 interface BusinessHeaderProps {
   title: string;
@@ -16,12 +19,15 @@ export const BusinessHeader: React.FC<BusinessHeaderProps> = ({ title, subtitle 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
 
-  const mockNotifications = [
-    { id: 1, title: 'Bajo stock', message: 'El producto "Pastillas de Freno Cerámicas" se ha agotado.', time: 'Hace 5 min', unread: true },
-    { id: 2, title: 'Nuevo pedido', message: 'Has recibido el pedido #ORD-8452.', time: 'Hace 1 hora', unread: true },
-    { id: 3, title: 'Reporte generado', message: 'El reporte de ventas de Mayo está listo.', time: 'Hace 2 días', unread: false },
-  ];
-  const [notificationCount] = useState(mockNotifications.filter(n => n.unread).length);
+  // Notificaciones = pedidos nuevos que esperan respuesta (se actualiza cada 30 s).
+  const fetchPending = useCallback(
+    async () => (await ordersService.getBusinessOrders()).filter((o) => o.status === 'PENDING'),
+    [],
+  );
+  const { data: pendingOrders, refetch: refetchPending } = useApiResource(fetchPending);
+  usePolling(refetchPending, 30_000);
+  const notifications = pendingOrders ?? [];
+  const notificationCount = notifications.length;
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -88,21 +94,30 @@ export const BusinessHeader: React.FC<BusinessHeaderProps> = ({ title, subtitle 
               <div className="absolute right-0 mt-2 w-80 bg-black/80 backdrop-blur-3xl border border-white/[0.1] rounded-xl shadow-2xl overflow-hidden">
                 <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-white">Notificaciones</h3>
-                  <button className="text-xs text-blue-400 hover:text-blue-300">Marcar leídas</button>
+                  <span className="text-xs text-white/40">{notificationCount} pedido(s) nuevo(s)</span>
                 </div>
                 <div className="max-h-80 overflow-y-auto">
-                  {mockNotifications.map((notif) => (
-                    <div key={notif.id} className={`p-4 border-b border-white/[0.04] hover:bg-white/[0.04] transition-colors cursor-pointer ${notif.unread ? 'bg-blue-500/[0.05]' : ''}`}>
+                  {notifications.length === 0 && (
+                    <p className="p-4 text-xs text-white/40">No hay pedidos esperando respuesta.</p>
+                  )}
+                  {notifications.map((order) => (
+                    <button
+                      key={order.id}
+                      onClick={() => { setIsNotifOpen(false); navigate('/business/pedidos'); }}
+                      className="w-full text-left p-4 border-b border-white/[0.04] hover:bg-white/[0.04] transition-colors bg-blue-500/[0.05]"
+                    >
                       <div className="flex justify-between items-start mb-1">
-                        <h4 className={`text-sm font-medium ${notif.unread ? 'text-white' : 'text-white/70'}`}>{notif.title}</h4>
-                        <span className="text-[10px] text-white/40">{notif.time}</span>
+                        <h4 className="text-sm font-medium text-white">Nuevo pedido {order.orderNumber}</h4>
+                        <span className="text-[10px] text-white/40">hace {minutesSince(order.createdAt)} min</span>
                       </div>
-                      <p className="text-xs text-white/50">{notif.message}</p>
-                    </div>
+                      <p className="text-xs text-white/50">{formatMoney(order.grandTotal)} · {order.items.length} producto(s) · acéptalo o recházalo</p>
+                    </button>
                   ))}
                 </div>
                 <div className="p-3 border-t border-white/[0.08] text-center">
-                  <button className="text-xs text-white/60 hover:text-white transition-colors">Ver todas</button>
+                  <button onClick={() => { setIsNotifOpen(false); navigate('/business/pedidos'); }} className="text-xs text-white/60 hover:text-white transition-colors">
+                    Ver pedidos
+                  </button>
                 </div>
               </div>
             )}

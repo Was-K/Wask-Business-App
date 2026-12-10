@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApiResource, usePolling } from '../../hooks/useApiResource';
+import { dashboardService } from '../../services/dashboardService';
 import { Search, Bell, User, ChevronDown, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -10,7 +13,15 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
   const { user, logout } = useAuth();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [notificationCount] = useState(3);
+  const navigate = useNavigate();
+  // Pendientes de aprobación: negocios + productos + repartidores.
+  const fetchOverview = useCallback(() => dashboardService.getAdminOverview(), []);
+  const { data: overview, refetch } = useApiResource(fetchOverview);
+  usePolling(refetch, 60_000);
+  const notificationCount =
+    Number(overview?.pendingBusinesses ?? 0) +
+    Number(overview?.pendingProducts ?? 0) +
+    Number(overview?.pendingDeliveryUsers ?? 0);
 
   return (
     <div className="sticky top-0 z-30 bg-black/40 backdrop-blur-2xl border-b border-white/10">
@@ -34,7 +45,11 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
           </div>
 
           {/* Notifications */}
-          <button className="relative p-2 hover:bg-white/10 rounded-xl transition-all duration-300 text-white/60 hover:text-white group">
+          <button
+            onClick={() => navigate('/admin/dashboard')}
+            title={`${notificationCount} pendiente(s) de aprobación`}
+            className="relative p-2 hover:bg-white/10 rounded-xl transition-all duration-300 text-white/60 hover:text-white group"
+          >
             <Bell className="w-5 h-5" />
             {notificationCount > 0 && (
               <div className="absolute top-1 right-1 w-5 h-5 bg-red-500 rounded-full flex items-center justify-center text-xs text-white font-bold shadow-lg shadow-red-500/50 group-hover:scale-110 transition-transform">
