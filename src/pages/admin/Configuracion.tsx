@@ -1,46 +1,171 @@
 import React, { useCallback, useState } from 'react';
+import { AlertCircle, CheckCircle2, Lock, Save, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { AsyncSection } from '../../components/AsyncSection';
-import { Save, Lock, Bell, Palette, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { useAuth, type User } from '../../context/AuthContext';
 import { useApiResource } from '../../hooks/useApiResource';
-import { settingsService } from '../../services/settingsService';
 import { authService } from '../../services/authService';
-import { APP_NAME } from '../../services/env';
+import { settingsService } from '../../services/settingsService';
+import { usersService } from '../../services/usersService';
 import type { AppSettings } from '../../types/api';
 
-interface SettingsForm {
-  companyName: string;
-  email: string;
-  phone: string;
-  language: string;
-  notifications: boolean;
-  twoFactor: boolean;
-  theme: string;
+const inputClass =
+  'w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/35 focus:outline-none focus:ring-2 focus:ring-white/50 transition-all';
+
+interface FeatureEntry {
+  key: string;
+  label: string;
+  description: string;
 }
 
+const FEATURE_META: FeatureEntry[] = [
+  { key: 'mfa', label: 'Autenticación multifactor (MFA)', description: 'Soporte de verificación adicional' },
+  { key: 'refreshRotation', label: 'Rotación de refresh tokens', description: 'Invalidación automática de tokens usados' },
+  { key: 'audit', label: 'Registro de auditoría', description: 'Trazabilidad de acciones administrativas y pedidos' },
+  { key: 'realtime', label: 'Eventos en tiempo real', description: 'Gateway WebSocket para alertas operativas' },
+];
+
+function formatFeatureBadge(val: unknown): { label: string; cls: string } {
+  if (val === true) return { label: 'Activo', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' };
+  if (val === 'optional') return { label: 'Opcional', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' };
+  return { label: 'Inactivo', cls: 'bg-white/[0.06] text-white/50 border-white/15' };
+}
+
+const AdminProfileForm: React.FC<{ user: User; onSaved: () => Promise<User | null> }> = ({ user, onSaved }) => {
+  const [form, setForm] = useState({
+    firstName: user.firstName ?? '',
+    lastName: user.lastName ?? '',
+    phone: user.phone ?? '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+    try {
+      await usersService.updateMe({
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        phone: form.phone.trim() || undefined,
+      });
+      await onSaved();
+      setFeedback({ type: 'success', text: 'Perfil actualizado correctamente.' });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err instanceof Error ? err.message : 'No se pudo guardar el perfil' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl p-8">
+      <div className="flex items-center gap-3 mb-6">
+        <UserIcon className="w-6 h-6 text-white" />
+        <div>
+          <h2 className="text-xl font-bold text-white">Perfil del Administrador</h2>
+          <p className="text-xs text-white/45">Datos de tu cuenta activa en la plataforma</p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-white/70 mb-2">Nombre</label>
+            <input
+              type="text"
+              required
+              maxLength={60}
+              value={form.firstName}
+              onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-white/70 mb-2">Apellido</label>
+            <input
+              type="text"
+              required
+              maxLength={60}
+              value={form.lastName}
+              onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+              className={inputClass}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-white/70 mb-2">Correo Administrativo</label>
+          <input
+            type="email"
+            readOnly
+            value={user.email}
+            className="w-full px-4 py-3 bg-white/[0.04] border border-white/10 rounded-lg text-white/45 cursor-not-allowed outline-none"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-white/70 mb-2">Teléfono</label>
+          <input
+            type="tel"
+            maxLength={20}
+            placeholder="Ej: 987654321"
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            className={inputClass}
+          />
+        </div>
+
+        {feedback && (
+          <div
+            className={`flex items-center gap-2 text-sm p-3 rounded-xl border ${
+              feedback.type === 'success'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : 'bg-red-500/10 border-red-500/30 text-red-300'
+            }`}
+          >
+            {feedback.type === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+            {feedback.text}
+          </div>
+        )}
+
+        <div className="flex justify-end pt-2">
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex items-center gap-2 px-6 py-3 bg-white text-black font-semibold rounded-xl hover:bg-gray-100 transition-all disabled:opacity-50"
+          >
+            <Save className="w-4 h-4" />
+            {saving ? 'Guardando…' : 'Guardar perfil'}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+};
 
 const Configuracion: React.FC = () => {
+  const { user, loadCurrentUser } = useAuth();
   const fetcher = useCallback(() => settingsService.getSettings(), []);
-  const { loading, error, refetch } = useApiResource<AppSettings>(fetcher);
+  const { data: remoteSettings, loading, error, refetch } = useApiResource<AppSettings>(fetcher);
 
-  const [settings, setSettings] = useState<SettingsForm>({
-    companyName: APP_NAME,
-    email: '',
-    phone: '',
-    language: 'es',
-    notifications: true,
-    twoFactor: false,
-    theme: 'dark',
-  });
-
-  // Change-password modal state.
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
   const [passwordFeedback, setPasswordFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
 
+  const features =
+    remoteSettings && typeof remoteSettings.features === 'object' && remoteSettings.features !== null
+      ? (remoteSettings.features as Record<string, unknown>)
+      : {};
+
   const handleChangePassword = async () => {
     setPasswordFeedback(null);
+    if (passwordForm.next.length < 10) {
+      setPasswordFeedback({ type: 'error', text: 'La nueva contraseña debe tener al menos 10 caracteres' });
+      return;
+    }
     if (passwordForm.next !== passwordForm.confirm) {
       setPasswordFeedback({ type: 'error', text: 'Las contraseñas no coinciden' });
       return;
@@ -63,93 +188,53 @@ const Configuracion: React.FC = () => {
     }
   };
 
-  const handleSave = () => {
-    // TODO: backend endpoint PATCH /settings does not exist yet — left as TODO.
-    alert('La actualización de configuración aún no está disponible en el backend.');
-  };
-
   return (
-    <AdminLayout title="Configuración" subtitle="Administra la configuración del sistema">
+    <AdminLayout title="Configuración" subtitle="Perfil administrativo y estado de seguridad de la API">
       <div className="max-w-4xl space-y-6">
+        {user && <AdminProfileForm key={user.id} user={user} onSaved={loadCurrentUser} />}
+
         <AsyncSection
           loading={loading}
           error={error}
           onRetry={refetch}
-          loadingMessage="Cargando configuración…"
+          loadingMessage="Cargando estado del sistema…"
         >
-          {/* Company Settings */}
           <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl p-8">
             <div className="flex items-center gap-3 mb-6">
-              <Palette className="w-6 h-6 text-white" />
-              <h2 className="text-xl font-bold text-white">Configuración de Empresa</h2>
+              <ShieldCheck className="w-6 h-6 text-white" />
+              <div>
+                <h2 className="text-xl font-bold text-white">Estado del Sistema</h2>
+                <p className="text-xs text-white/45">Capacidades reportadas en vivo por GET /settings</p>
+              </div>
             </div>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Nombre de la Empresa</label>
-                <input
-                  type="text"
-                  value={settings.companyName}
-                  onChange={(e) => setSettings({ ...settings, companyName: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Email Administrativo</label>
-                <input
-                  type="email"
-                  value={settings.email}
-                  onChange={(e) => setSettings({ ...settings, email: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Teléfono de Contacto</label>
-                <input
-                  type="tel"
-                  value={settings.phone}
-                  onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-white/70 mb-2">Idioma</label>
-                <select
-                  value={settings.language}
-                  onChange={(e) => setSettings({ ...settings, language: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50 transition-all"
-                >
-                  <option value="es">Español</option>
-                  <option value="en">English</option>
-                  <option value="pt">Português</option>
-                </select>
-              </div>
+            <div className="space-y-3">
+              {FEATURE_META.map((feat) => {
+                const badge = formatFeatureBadge(features[feat.key]);
+                return (
+                  <div
+                    key={feat.key}
+                    className="flex items-center justify-between gap-4 p-4 bg-white/5 rounded-xl border border-white/10"
+                  >
+                    <div>
+                      <p className="font-medium text-white text-sm">{feat.label}</p>
+                      <p className="text-xs text-white/50 mt-0.5">{feat.description}</p>
+                    </div>
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold border whitespace-nowrap ${badge.cls}`}>
+                      {badge.label}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </AsyncSection>
 
-        {/* Security Settings */}
         <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl p-8">
           <div className="flex items-center gap-3 mb-6">
             <Lock className="w-6 h-6 text-white" />
             <h2 className="text-xl font-bold text-white">Seguridad</h2>
           </div>
           <div className="space-y-4">
-            <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg border border-white/10">
-              <div>
-                <p className="font-medium text-white">Autenticación de Dos Factores</p>
-                <p className="text-sm text-white/60 mt-1">Requiere verificación adicional al iniciar sesión</p>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settings.twoFactor}
-                  onChange={(e) => setSettings({ ...settings, twoFactor: e.target.checked })}
-                  className="sr-only peer"
-                />
-                <div className="w-11 h-6 bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/40"></div>
-              </label>
-            </div>
-
             <button
               onClick={() => setShowPasswordModal((s) => !s)}
               className="w-full px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl transition-all duration-300"
@@ -164,26 +249,26 @@ const Configuracion: React.FC = () => {
                   placeholder="Contraseña actual"
                   value={passwordForm.current}
                   onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+                  className={inputClass}
                 />
                 <input
                   type="password"
-                  placeholder="Nueva contraseña"
+                  placeholder="Nueva contraseña (mín. 10 caracteres)"
                   value={passwordForm.next}
                   onChange={(e) => setPasswordForm({ ...passwordForm, next: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+                  className={inputClass}
                 />
                 <input
                   type="password"
                   placeholder="Confirmar nueva contraseña"
                   value={passwordForm.confirm}
                   onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
-                  className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-white/50"
+                  className={inputClass}
                 />
                 {passwordFeedback && (
                   <div
                     className={`flex items-center gap-2 text-sm ${
-                      passwordFeedback.type === 'success' ? 'text-green-400' : 'text-red-400'
+                      passwordFeedback.type === 'success' ? 'text-emerald-400' : 'text-red-400'
                     }`}
                   >
                     {passwordFeedback.type === 'success' ? (
@@ -204,46 +289,6 @@ const Configuracion: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Notifications */}
-        <div className="bg-black/40 backdrop-blur-2xl border border-white/10 rounded-2xl p-8">
-          <div className="flex items-center gap-3 mb-6">
-            <Bell className="w-6 h-6 text-white" />
-            <h2 className="text-xl font-bold text-white">Notificaciones</h2>
-          </div>
-          <div className="space-y-4">
-            {[
-              { label: 'Notificaciones por Email', desc: 'Recibe alertas importantes por correo electrónico' },
-              { label: 'Notificaciones del Sistema', desc: 'Recibe notificaciones en tiempo real en el dashboard' },
-              { label: 'Reportes Semanales', desc: 'Recibe un resumen semanal de actividades' },
-            ].map((notif, idx) => (
-              <div key={idx} className="flex items-center justify-between p-4 bg-white/5 rounded-lg border border-white/10">
-                <div>
-                  <p className="font-medium text-white">{notif.label}</p>
-                  <p className="text-sm text-white/60 mt-1">{notif.desc}</p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input type="checkbox" defaultChecked={idx === 0 || idx === 1} className="sr-only peer" />
-                  <div className="w-11 h-6 bg-white/20 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-white/40"></div>
-                </label>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Save Button */}
-        <div className="flex gap-4">
-          <button
-            onClick={handleSave}
-            className="flex items-center gap-2 px-8 py-3 bg-white text-black font-semibold rounded-xl hover:bg-gray-100 transition-all duration-300 shadow-lg"
-          >
-            <Save className="w-5 h-5" />
-            Guardar Cambios
-          </button>
-          <button className="px-8 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl transition-all duration-300">
-            Cancelar
-          </button>
         </div>
       </div>
     </AdminLayout>

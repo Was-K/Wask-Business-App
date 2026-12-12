@@ -15,4 +15,7 @@ export const usersService = {
   /** Aprobar (ACTIVE) o suspender (SUSPENDED) una cuenta. Suspender cierra sus sesiones. */
   setStatus: (id: string, status: UserStatus) =>
     apiClient.patch<User>(`/users/${id}`, { status }),
+
+  updateMe: (payload: { firstName?: string; lastName?: string; phone?: string }) =>
+    apiClient.patch<User>('/users/me', payload),
 };

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { AlertCircle, Bike, CheckCircle2, Phone, Plus, ShieldOff, UserCheck, X } from 'lucide-react';
+import { AlertCircle, Bike, CheckCircle2, Copy, Eye, EyeOff, Phone, Plus, RefreshCw, ShieldOff, UserCheck, X } from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { AsyncSection } from '../../components/AsyncSection';
 import { useApiResource } from '../../hooks/useApiResource';
@@ -15,6 +15,14 @@ const STATUS: Record<UserStatus, { label: string; cls: string }> = {
 
 const EMPTY: CreateDeliveryUserDto = { firstName: '', lastName: '', email: '', phone: '', password: '' };
 
+const PASSWORD_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+
+function generateStrongPassword(length = 14): string {
+  const values = new Uint32Array(length);
+  window.crypto.getRandomValues(values);
+  return Array.from(values, (v) => PASSWORD_CHARS[v % PASSWORD_CHARS.length]).join('');
+}
+
 const inputClass =
   'w-full px-3 py-2.5 rounded-xl bg-white/[0.06] border border-white/20 text-white text-sm focus:outline-none focus:ring-2 focus:ring-white/30';
 
@@ -27,6 +35,8 @@ const Repartidores: React.FC = () => {
   const [form, setForm] = useState<CreateDeliveryUserDto>(EMPTY);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [copiedPassword, setCopiedPassword] = useState(false);
 
   const riders = data ?? [];
   const pending = riders.filter((r) => r.status === 'PENDING');
@@ -60,6 +70,8 @@ const Repartidores: React.FC = () => {
       await usersService.createDeliveryUser({ ...form, email: form.email.trim().toLowerCase() });
       setNotice({ ok: true, text: `Repartidor creado. Comparte con ${form.firstName} su correo y contraseña.` });
       setForm(EMPTY);
+      setShowPassword(false);
+      setCopiedPassword(false);
       setShowCreate(false);
       await refetch({ silent: true });
     } catch (err) {
@@ -146,7 +158,13 @@ const Repartidores: React.FC = () => {
             identidad antes de activarlos.
           </p>
           <button
-            onClick={() => { setShowCreate(true); setCreateError(null); }}
+            onClick={() => {
+              setForm(EMPTY);
+              setShowPassword(false);
+              setCopiedPassword(false);
+              setShowCreate(true);
+              setCreateError(null);
+            }}
             className="flex-shrink-0 flex items-center gap-2 px-5 py-2.5 bg-white text-black hover:bg-white/90 text-sm font-semibold rounded-xl transition-all"
           >
             <Plus className="w-4 h-4" />Nuevo repartidor
@@ -195,7 +213,17 @@ const Repartidores: React.FC = () => {
           <form onSubmit={create} className="bg-[#0f0f0f] border border-white/10 rounded-2xl p-6 w-full max-w-md space-y-4">
             <div className="flex justify-between items-center">
               <h3 className="text-white font-bold text-lg">Nuevo repartidor</h3>
-              <button type="button" onClick={() => setShowCreate(false)} className="text-white/40 hover:text-white"><X className="w-5 h-5" /></button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCreate(false);
+                  setShowPassword(false);
+                  setCopiedPassword(false);
+                }}
+                className="text-white/40 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
             {createError && <p className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-xl p-3">{createError}</p>}
             <div className="grid grid-cols-2 gap-3">
@@ -204,7 +232,62 @@ const Repartidores: React.FC = () => {
             </div>
             <input required type="email" placeholder="Correo" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={inputClass} />
             <input required placeholder="Celular" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={inputClass} />
-            <input required minLength={10} type="text" placeholder="Contraseña inicial (mín. 10)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={inputClass} />
+            <div className="space-y-2">
+              <div className="relative">
+                <input
+                  required
+                  minLength={10}
+                  maxLength={128}
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Contraseña inicial (mín. 10)"
+                  value={form.password}
+                  onChange={(e) => {
+                    setCopiedPassword(false);
+                    setForm({ ...form, password: e.target.value });
+                  }}
+                  className={`${inputClass} pr-10 font-mono`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white p-1"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm((prev) => ({ ...prev, password: generateStrongPassword() }));
+                    setCopiedPassword(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white/80 transition-all"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Generar segura
+                </button>
+                <button
+                  type="button"
+                  disabled={!form.password}
+                  onClick={async () => {
+                    if (!form.password) return;
+                    try {
+                      await navigator.clipboard.writeText(form.password);
+                      setCopiedPassword(true);
+                      window.setTimeout(() => setCopiedPassword(false), 2000);
+                    } catch {
+                      // Clipboard puede requerir foco/HTTPS en algunos navegadores.
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white/80 transition-all disabled:opacity-40"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {copiedPassword ? 'Copiada' : 'Copiar'}
+                </button>
+              </div>
+            </div>
             <p className="text-xs text-white/40">La cuenta queda activa de inmediato. El repartidor ingresa en la app WAS-K con este correo y contraseña.</p>
             <button type="submit" disabled={creating} className="w-full py-2.5 rounded-xl bg-white text-black font-semibold text-sm disabled:opacity-50">
               {creating ? 'Creando…' : 'Crear repartidor'}
